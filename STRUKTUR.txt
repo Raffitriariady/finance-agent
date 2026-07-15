@@ -1,0 +1,25 @@
+# finance-agent — Struktur Proyek
+finance-agent/
+├── 📄 README.md               # Dokumentasi proyek
+├── 📄 requirements.txt        # Dependencies Python
+├── 📄 .env.example            # Template konfigurasi
+├── 📄 .gitignore
+│
+├── 📁 agent/                  # Logika agen AI
+│   ├── __init__.py
+│   ├── prompts.py             # ✅ SEMUA SYSTEM PROMPT
+│   ├── agent.py               # Main agentic loop (ReAct)
+│   └── tools.py               # Definisi & dispatcher tools
+│
+├── 📁 tools/                  # Implementasi setiap tool
+│   ├── __init__.py
+│   ├── parse_text.py          # Parse teks natural → transaksi
+│   ├── parse_receipt.py       # Parse foto struk (vision model)
+│   ├── database.py            # CRUD operasi SQLite
+│   ├── report.py              # Generate laporan & analisis
+│   └── export.py              # Export ke Excel (.xlsx)
+│
+├── 📁 database/
+│   └── finance.db             # SQLite database (auto-created)
+│
+└── 📁 exports/                # File Excel hasil export

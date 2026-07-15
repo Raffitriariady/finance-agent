@@ -1,0 +1,9 @@
+.env
+database/finance.db
+exports/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+credentials.json
+temp_photos/
