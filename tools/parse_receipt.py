@@ -46,7 +46,7 @@ def _gambar_ke_base64(sumber: Union[str, bytes]) -> str:
         return base64.b64encode(f.read()).decode("utf-8")
 
 
-def _gambar_ke_base64_kompres(sumber: Union[str, bytes], max_size: int = 800) -> str:
+def _gambar_ke_base64_kompres(sumber: Union[str, bytes], max_size: int = 1600) -> str:
     """
     Konversi gambar ke string base64 dengan memperkecil resolusi
     menggunakan Pillow jika terinstal untuk mengurangi jumlah visual tokens.
