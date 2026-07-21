@@ -3,7 +3,7 @@
 agent/agent.py
 ─────────────────────────────────────────────────────────
 Implementasi utama ReAct Agent (Reasoning & Acting)
-menggunakan LLM gemma4 lokal via Ollama.
+menggunakan LLM teks lokal via Ollama.
 ─────────────────────────────────────────────────────────
 """
 
@@ -202,6 +202,7 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 model=TEXT_MODEL, 
                 messages=messages,
                 options={
+                    "num_ctx": 4096,
                     "stop": ["OBSERVATION:", "Observation:", "Observe:", "Observasi:"],
                     "temperature": 0.1  # Gunakan temperature rendah agar patuh format
                 }

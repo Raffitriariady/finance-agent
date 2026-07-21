@@ -272,7 +272,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Menangani kiriman foto struk belanja."""
     chat_id = update.effective_chat.id
     
-    await update.message.reply_text("Menerima foto struk belanja... Sedang membaca dengan qwen3-vl (bisa 30-60 detik) 📸⏳")
+    await update.message.reply_text(f"Menerima foto struk belanja... Sedang membaca dengan {parse_receipt.VISION_MODEL} (bisa 30-60 detik) 📸⏳")
     
     try:
         # 1. Download file foto

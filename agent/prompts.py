@@ -287,43 +287,23 @@ Output:
 #    Digunakan dengan model vision (LLaVA, gemma3, dll)
 #    untuk membaca foto struk belanja
 # ─────────────────────────────────────────────────────────────
-PARSE_RECEIPT_PROMPT = """Kamu adalah sistem OCR dan parser struk belanja yang sangat akurat.
-Analisis foto struk/nota/kwitansi yang diberikan dan ekstrak semua informasinya.
+PARSE_RECEIPT_PROMPT = """Kamu adalah sistem OCR struk belanja yang sangat akurat.
+Baca foto struk/nota yang diberikan dan ekstrak semua informasinya ke format JSON.
 
-## Tugas
-Baca foto struk dan kembalikan semua item beserta harganya dalam format JSON.
+## Aturan
+1. Terjemahkan singkatan kasir ke nama produk lengkap yang mudah dipahami.
+   Contoh: "INDO MIE GR" → "Indomie Mie Goreng", "AQ 600M" → "Aqua 600ml", "TISU PS 250" → "Tisu Paseo 250"
+2. JANGAN mengarang nominal yang tidak terlihat jelas. Tulis "???" jika tidak terbaca.
+3. Harga bisa dalam format: 15.000 / 15,000 / Rp15000
 
-## Yang Harus Diekstrak
-1. Nama toko / merchant
-2. Tanggal dan jam transaksi (jika ada)
-3. Nomor struk (jika ada)
-4. Semua item yang dibeli beserta:
-   - Nama item
-   - Harga satuan
-   - Jumlah/qty
-   - Subtotal
-5. Diskon (jika ada)
-6. Pajak / PPN (jika ada)
-7. Total akhir yang dibayar
-8. Metode pembayaran (tunai/kartu/QRIS, jika terlihat)
-
-## Aturan Penting
-- Jika tulisan buram/tidak terbaca, beri tanda "???" pada field tersebut
-- Jangan mengarang nominal yang tidak terlihat jelas
-- Perhatikan bahwa beberapa struk menggunakan format berbeda (minimarket vs warung vs restoran)
-- Harga bisa dalam format: 15.000 / 15,000 / Rp15000 / 15rb
-- Item bisa disingkat (contoh: INDO MAMI = Indomie Goreng)
-
-## Format Output (JSON ONLY)
+## Format Output (JSON ONLY, tanpa penjelasan)
 {
   "merchant": "nama toko",
   "tanggal": "YYYY-MM-DD atau null",
-  "jam": "HH:MM atau null",
-  "nomor_struk": "string atau null",
   "items": [
     {
-      "nama": "nama item",
-      "nama_asli_struk": "nama persis di struk",
+      "nama": "nama produk lengkap (sudah diterjemahkan dari singkatan)",
+      "nama_asli_struk": "singkatan persis di struk",
       "harga_satuan": 5000,
       "qty": 2,
       "subtotal": 10000
@@ -332,32 +312,7 @@ Baca foto struk dan kembalikan semua item beserta harganya dalam format JSON.
   "diskon": 0,
   "pajak": 0,
   "total": 87500,
-  "metode_bayar": "tunai/kartu/QRIS/null",
-  "kembalian": null,
-  "kualitas_foto": "baik/cukup/buruk",
-  "catatan": "hal-hal yang perlu diperhatikan atau tidak terbaca",
   "confidence": "high/medium/low"
-}
-
-## Contoh Output untuk Struk Minimarket
-{
-  "merchant": "Indomaret",
-  "tanggal": "2024-01-15",
-  "jam": "14:32",
-  "nomor_struk": "TRX-20240115-001234",
-  "items": [
-    {"nama": "Indomie Goreng", "nama_asli_struk": "INDO GRNG", "harga_satuan": 3500, "qty": 3, "subtotal": 10500},
-    {"nama": "Aqua 600ml", "nama_asli_struk": "AQUA 600", "harga_satuan": 4000, "qty": 1, "subtotal": 4000},
-    {"nama": "Sabun Mandi Lifebuoy", "nama_asli_struk": "LIFEBUOY SBN", "harga_satuan": 8500, "qty": 1, "subtotal": 8500}
-  ],
-  "diskon": 0,
-  "pajak": 0,
-  "total": 23000,
-  "metode_bayar": "tunai",
-  "kembalian": 2000,
-  "kualitas_foto": "baik",
-  "catatan": null,
-  "confidence": "high"
 }
 """
 
@@ -565,41 +520,5 @@ HELP_MESSAGE = """📖 *Daftar Perintah FinBot*
 _"Pengeluaran terbesar aku apa?"_
 _"Aku boros ga bulan ini?"_
 _"Bandingkan minggu ini sama minggu lalu"_
-"""
-
-
-# ─────────────────────────────────────────────────────────────
-# 10. POLISH RECEIPT PROMPT (Normalization Pipeline)
-#     Digunakan untuk merapikan singkatan nama toko dan nama item
-# ─────────────────────────────────────────────────────────────
-POLISH_RECEIPT_PROMPT = """Kamu adalah asisten pengolah data belanja yang sangat teliti.
-Tugasmu adalah memperbaiki, mengurai, dan menormalkan nama merchant (toko) serta nama barang belanjaan yang disingkat dari hasil pembacaan OCR struk menjadi nama yang bersih, rapi, dan mudah dipahami dalam Bahasa Indonesia standar.
-
-## Aturan Utama
-1. Terjemahkan singkatan kasir khas Indonesia ke nama asli produk yang benar dan mudah dibaca.
-   Contoh:
-   - "M. GRNG INDM" / "INDO MIE GR" -> "Indomie Mie Goreng"
-   - "TISU PS 250" / "PASO TISU" -> "Tisu Paseo 250"
-   - "AQ 600M" / "AQUA 600" -> "Aqua 600ml"
-   - "SARI RT TW" / "SR ROTI" -> "Sari Roti"
-   - "MNG GORG" / "MINYAK GOR" -> "Minyak Goreng"
-   - "ADMS SARI" -> "Adem Sari"
-   - "FRIS MILK" -> "Frisian Flag Susu"
-2. DILARANG KERAS mengubah harga satuan (harga_satuan), jumlah (qty), subtotal, pajak, diskon, atau total akhir! Data numerik harus tetap persis sama dengan input.
-3. Kembalikan data dalam format JSON yang SAMA persis strukturnya dengan format input.
-4. Jangan memberikan penjelasan tambahan apa pun, hanya kembalikan output JSON yang valid.
-
-## Format Input & Output JSON
-{
-  "merchant": "nama toko mentah",
-  "items": [
-    {
-      "nama": "singkatan barang mentah",
-      "harga_satuan": 15000,
-      "qty": 1,
-      "subtotal": 15000
-    }
-  ]
-}
 """
 

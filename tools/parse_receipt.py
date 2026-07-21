@@ -2,21 +2,18 @@
 """
 tools/parse_receipt.py
 ─────────────────────────────────────────────────────────
-Membaca foto struk belanja menggunakan LLM Vision (qwen3-vl).
+Membaca foto struk belanja menggunakan LLM Vision (Ollama).
 
 Alur kerja:
   1. Terima gambar (bytes dari Telegram atau path file)
-  2. Encode ke base64
-  3. Kirim ke qwen3-vl (Ollama vision model)
+  2. Kompres ke JPEG bytes
+  3. Kirim ke model vision (Ollama)
   4. Parse JSON respons
   5. Kembalikan data terstruktur siap simpan ke DB
 ─────────────────────────────────────────────────────────
 """
 
-import base64
-import json
 import os
-import re
 import sys
 from datetime import date
 from typing import Optional, Union
@@ -26,12 +23,12 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 load_dotenv(override=True)
-from agent.prompts import PARSE_RECEIPT_PROMPT, POLISH_RECEIPT_PROMPT
+from agent.prompts import PARSE_RECEIPT_PROMPT
+from tools.json_utils import ekstrak_json
 from tools.metrics import catat_performa_llm
 
 # ── KONFIGURASI ───────────────────────────────────────────────
 VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "qwen2.5vl:3b")
-TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "gemma4")
 
 
 # ═════════════════════════════════════════════════════════════
@@ -80,157 +77,14 @@ def _kompres_gambar_ke_bytes(sumber: Union[str, bytes], max_size: int = 1600) ->
             return f.read()
 
 
-def _ekstrak_json(teks: str) -> Optional[dict]:
-    """
-    Ekstrak JSON dari respons LLM.
-    Mendukung pencocokan kurung kurawal terluar (brace-matching),
-    pembersihan trailing commas, dan fallback ast.literal_eval untuk Python dict.
-    """
-    if not teks or not teks.strip():
-        return None
-
-    teks_clean = teks.strip()
-    
-    # Coba parse langsung dulu
-    try:
-        return json.loads(teks_clean)
-    except json.JSONDecodeError:
-        pass
-
-    # 1. Cari kurung kurawal pertama '{'
-    start_idx = teks_clean.find('{')
-    if start_idx == -1:
-        return None
-
-    # 2. Lakukan brace matching untuk mencari pasangan kurung kurawal '}' terluar
-    brace_count = 0
-    in_string = False
-    escape = False
-    json_str = None
-
-    for i in range(start_idx, len(teks_clean)):
-        char = teks_clean[i]
-        
-        # Tangani string quotes untuk menghindari pencocokan di dalam string literal
-        if char == '"' and not escape:
-            in_string = not in_string
-        elif char == '\\' and in_string:
-            escape = not escape
-            continue
-            
-        if not in_string:
-            if char == '{':
-                brace_count += 1
-            elif char == '}':
-                brace_count -= 1
-                if brace_count == 0:
-                    json_str = teks_clean[start_idx:i+1]
-                    break
-        escape = False
-
-    if not json_str:
-        # Fallback jika brace-matching gagal, gunakan regex greedy
-        match = re.search(r"\{.*\}", teks_clean, re.DOTALL)
-        if match:
-            json_str = match.group(0)
-        else:
-            return None
-
-    # 3. Parsing JSON string yang berhasil diekstrak
-    try:
-        return json.loads(json_str)
-    except json.JSONDecodeError:
-        pass
-
-    # 4. Fallback A: Bersihkan trailing commas (khas kesalahan model LLM)
-    try:
-        # Hapus koma di akhir array/object (misal [1, 2, ] -> [1, 2] atau {"a": 1, } -> {"a": 1})
-        clean_str = re.sub(r',\s*([\]}])', r'\1', json_str)
-        return json.loads(clean_str)
-    except json.JSONDecodeError:
-        pass
-
-    # 5. Fallback B: Evaluasi sebagai dict Python (menggunakan ast.literal_eval)
-    # Berguna jika LLM menggunakan single-quotes atau None/True/False (Python format)
-    try:
-        import ast
-        parsed_dict = ast.literal_eval(json_str)
-        if isinstance(parsed_dict, dict):
-            return parsed_dict
-    except Exception:
-        pass
-
-    return None
-
-
-# ═════════════════════════════════════════════════════════════
-# HELPER: Normalisasi Singkatan Struk via Text LLM
-# ═════════════════════════════════════════════════════════════
-
-def _poles_hasil_struk(hasil_raw: dict) -> dict:
-    """
-    Mengirimkan hasil OCR mentah dari model vision ke model teks
-    untuk menormalkan singkatan nama barang dan nama toko.
-    """
-    if not hasil_raw or not hasil_raw.get("items"):
-        return hasil_raw
-        
-    print(f"[VISION-POLISH] Merapikan singkatan struk menggunakan {TEXT_MODEL}...")
-    
-    data_konteks = {
-        "merchant": hasil_raw.get("merchant", ""),
-        "items": [
-            {
-                "nama": item.get("nama", ""),
-                "harga_satuan": item.get("harga_satuan", 0),
-                "qty": item.get("qty", 1),
-                "subtotal": item.get("subtotal", 0)
-            }
-            for item in hasil_raw.get("items", [])
-        ]
-    }
-    
-    pesan = [
-        {"role": "system", "content": POLISH_RECEIPT_PROMPT},
-        {"role": "user", "content": f"Rapikan JSON berikut:\n\n{json.dumps(data_konteks)}"}
-    ]
-    
-    try:
-        response = ollama.chat(model=TEXT_MODEL, messages=pesan, format="json")
-        
-        try:
-            catat_performa_llm(TEXT_MODEL, response)
-        except Exception as me:
-            print(f"[METRICS ERROR] Gagal mencatat performa polish: {me}")
-            
-        isi = response.message.content.strip()
-        hasil_polished = _ekstrak_json(isi)
-        
-        if hasil_polished and "items" in hasil_polished:
-            if hasil_polished.get("merchant"):
-                hasil_raw["merchant"] = hasil_polished["merchant"]
-                
-            for i, item in enumerate(hasil_raw["items"]):
-                if i < len(hasil_polished["items"]):
-                    nama_rapi = hasil_polished["items"][i].get("nama")
-                    if nama_rapi:
-                        item["nama_asli_struk"] = item.get("nama", "")
-                        item["nama"] = nama_rapi
-                        
-    except Exception as e:
-        print(f"[VISION-POLISH ERROR] Gagal merapikan singkatan: {e}")
-        
-    return hasil_raw
-
-
 # ═════════════════════════════════════════════════════════════
 # PARSE GAMBAR STRUK → DATA TRANSAKSI
 # ═════════════════════════════════════════════════════════════
 
 def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
     """
-    Kirim foto struk ke Qwen3-VL dan langsung ekstrak data transaksi
-    menjadi format JSON terstruktur dalam satu langkah (tanpa model swapping).
+    Kirim foto struk ke model vision dan langsung ekstrak data transaksi
+    menjadi format JSON terstruktur dalam satu langkah.
 
     Args:
         gambar: path file gambar (str) atau raw bytes dari Telegram
@@ -239,12 +93,11 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
         dict hasil ekstraksi terstruktur
     """
     try:
-        # Coba kompres gambar terlebih dahulu agar super ringan
         img_bytes = _kompres_gambar_ke_bytes(gambar)
     except Exception as e:
         return {"error": f"Gagal memproses gambar: {e}", "items": []}
 
-    print(f"[VISION] Menganalisis struk langsung menggunakan {VISION_MODEL}...")
+    print(f"[VISION] Menganalisis struk menggunakan {VISION_MODEL}...")
     pesan = [
         {
             "role"   : "user",
@@ -254,14 +107,21 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
     ]
 
     try:
-        response = ollama.chat(model=VISION_MODEL, messages=pesan)
+        response = ollama.chat(
+            model=VISION_MODEL,
+            messages=pesan,
+            options={
+                "num_ctx": 4096,
+                "temperature": 0.1,
+            }
+        )
         try:
             catat_performa_llm(VISION_MODEL, response)
         except Exception as me:
             print(f"[METRICS] Gagal mencatat: {me}")
-        isi      = response.message.content.strip()
+        isi = response.message.content.strip()
 
-        hasil = _ekstrak_json(isi)
+        hasil = ekstrak_json(isi)
         if hasil is None:
             return {
                 "error"  : f"Model vision {VISION_MODEL} tidak mengembalikan JSON yang valid.",
@@ -275,18 +135,11 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
         if not hasil.get("tanggal"):
             hasil["tanggal"] = date.today().isoformat()
         if "total" not in hasil or not hasil["total"]:
-            # Hitung manual dari items jika total tidak terbaca
             total_sum = 0.0
             for item in hasil["items"]:
                 sub_raw = item.get("subtotal")
                 total_sum += float(sub_raw) if sub_raw is not None else 0.0
             hasil["total"] = total_sum
-
-        # Poles hasil struk untuk merapikan singkatan teks nama barang dan toko
-        try:
-            hasil = _poles_hasil_struk(hasil)
-        except Exception as pe:
-            print(f"[VISION-POLISH WARNING] Skip poles karena error: {pe}")
 
         return hasil
 
