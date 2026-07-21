@@ -266,7 +266,7 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
     ]
 
     try:
-        response = ollama.chat(model=VISION_MODEL, messages=pesan, format="json")
+        response = ollama.chat(model=VISION_MODEL, messages=pesan)
         try:
             catat_performa_llm(VISION_MODEL, response)
         except Exception as me:
