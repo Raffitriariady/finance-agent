@@ -334,9 +334,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 # Konversi & Simpan
                 items_transaksi = parse_receipt.konversi_ke_transaksi(hasil_struk)
                 
+                from tools.database import normalisasi_tanggal
+                tgl_struk = normalisasi_tanggal(hasil_struk.get("tanggal"))
+                
                 ids = database.tambah_banyak_transaksi(
                     items_transaksi,
-                    tanggal=hasil_struk.get("tanggal"),
+                    tanggal=tgl_struk,
                     sumber="struk",
                     merchant=hasil_struk.get("merchant")
                 )
@@ -346,8 +349,6 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     from tools import google_sheets
                     from datetime import date, timedelta
-                    from tools.database import normalisasi_tanggal
-                    tgl_struk = normalisasi_tanggal(hasil_struk.get("tanggal"))
 
                     sukses_sheet = google_sheets.ekspor_transaksi_ke_sheet(
                         items_transaksi,
@@ -368,6 +369,23 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     f"✅ Sukses! {len(ids)} item dari *{hasil_struk.get('merchant', 'toko')}* berhasil disimpan ke database.{sheet_status}",
                     parse_mode="Markdown"
                 )
+                
+                # Tambahkan ringkasan transaksi ke riwayat obrolan Agent LLM agar sinkron
+                if chat_id not in user_histories:
+                    user_histories[chat_id] = []
+                
+                merchant_name = hasil_struk.get("merchant", "Toko")
+                summary_items = "\n".join([f"- {it['nama']} x{it['qty']}: Rp {it['total']:.0f}" for it in items_transaksi])
+                
+                user_histories[chat_id].append({
+                    "role": "user",
+                    "content": f"[Mengunggah Struk Belanja]\nMerchant: {merchant_name}\nTanggal: {tgl_struk}\nItem:\n{summary_items}\nTotal: Rp {hasil_struk.get('total', 0):.0f}"
+                })
+                user_histories[chat_id].append({
+                    "role": "assistant",
+                    "content": f"✅ Sukses! {len(ids)} item dari *{merchant_name}* berhasil disimpan ke database."
+                })
+                user_histories[chat_id] = user_histories[chat_id][-10:]
                 
                 # Bersihkan temp file & reset state
                 if os.path.exists(filepath):
