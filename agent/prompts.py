@@ -287,31 +287,40 @@ Output:
 #    Digunakan dengan model vision (LLaVA, gemma3, dll)
 #    untuk membaca foto struk belanja
 # ─────────────────────────────────────────────────────────────
-PARSE_RECEIPT_PROMPT = """Kamu adalah sistem OCR struk belanja yang sangat akurat.
-Baca foto struk/nota yang diberikan dan ekstrak semua informasinya ke format JSON.
+PARSE_RECEIPT_PROMPT = """Kamu adalah sistem OCR dan analisis struk belanja Indonesia yang sangat pintar.
+Tugasmu adalah membaca foto struk belanja dan mengonversi informasi di dalamnya menjadi format JSON terstruktur.
 
-## Aturan
-1. Terjemahkan singkatan kasir ke nama produk lengkap yang mudah dipahami.
-   Contoh: "INDO MIE GR" → "Indomie Mie Goreng", "AQ 600M" → "Aqua 600ml", "TISU PS 250" → "Tisu Paseo 250"
-2. JANGAN mengarang nominal yang tidak terlihat jelas. Tulis "???" jika tidak terbaca.
-3. Harga bisa dalam format: 15.000 / 15,000 / Rp15000
+## ATURAN PENTING NORMALISASI NAMA BARANG:
+1. Pada field "nama", kamu WAJIB menerjemahkan dan memperluas singkatan kasir minimarket/toko (seperti Indomaret/Alfamart/FamilyMart) menjadi nama produk lengkap berbahasa Indonesia yang rapi (Title Case).
+   CONTOH PENERJEMAHAN SINGKATAN:
+   - "SAJIKU NSI GRG SPL20" -> "Sajiku Nasi Goreng Spesial 20g"
+   - "ABC SMBL EXT PDS" -> "Sambal ABC Extra Pedas"
+   - "BAMBOE NASI GRG" -> "Bumbu Bamboe Nasi Goreng"
+   - "TASTY BAKMI AYM" -> "Tasty Bakmi Ayam"
+   - "AQ 600M" / "AQUA 600" -> "Aqua 600ml"
+   - "MNG GORG" / "MIAK GOR" -> "Minyak Goreng"
+   - "TISU PS 250" -> "Tisu Paseo 250"
+   - "VOUCHER :" -> "Diskon Voucher" (atau nama diskon yang sesuai)
+2. Pada field "nama_asli_struk", tuliskan singkatan barang persis seperti yang tercetak di kertas struk (CAPITAL LETTERS sesuai struk).
+3. JANGAN mencampuradukkan kedua field ini! Field "nama" harus berupa nama produk lengkap yang rapi dan mudah dibaca oleh manusia.
+4. JANGAN mengarang nominal harga atau qty yang tidak terlihat jelas.
 
-## Format Output (JSON ONLY, tanpa penjelasan)
+## FORMAT OUTPUT JSON (Hanya kembalikan JSON valid, tanpa penjelasan di luar JSON):
 {
-  "merchant": "nama toko",
+  "merchant": "Nama Toko (misal: FamilyMart)",
   "tanggal": "YYYY-MM-DD atau null",
   "items": [
     {
-      "nama": "nama produk lengkap (sudah diterjemahkan dari singkatan)",
-      "nama_asli_struk": "singkatan persis di struk",
-      "harga_satuan": 5000,
-      "qty": 2,
-      "subtotal": 10000
+      "nama": "Nama produk lengkap & rapi (Title Case, contoh: Sajiku Nasi Goreng Spesial)",
+      "nama_asli_struk": "Singkatan persis sesuai struk (UPPERCASE, contoh: SAJIKU NSI GRG SPL20)",
+      "harga_satuan": 2700,
+      "qty": 1,
+      "subtotal": 2700
     }
   ],
   "diskon": 0,
   "pajak": 0,
-  "total": 87500,
+  "total": 37100,
   "confidence": "high/medium/low"
 }
 """
