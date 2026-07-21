@@ -23,8 +23,8 @@ if __package__ or "." in __name__:
     from .prompts import SYSTEM_PROMPT, TOOL_PROMPT
 else:
     import tools as agent_tools
-from tools.metrics import catat_performa_llm
     from prompts import SYSTEM_PROMPT, TOOL_PROMPT
+from tools.metrics import catat_performa_llm
 
 
 # ── KONFIGURASI ───────────────────────────────────────────────
