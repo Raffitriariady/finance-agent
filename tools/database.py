@@ -13,6 +13,7 @@ Berisi:
 
 import sqlite3
 import os
+import re
 from datetime import datetime, date, timedelta
 from typing import Optional
 
@@ -89,6 +90,79 @@ def init_db():
 # CREATE — Tambah Transaksi
 # ═════════════════════════════════════════════════════════════
 
+def normalisasi_tanggal(tanggal_raw: Optional[str]) -> str:
+    """
+    Normalisasi berbagai format string tanggal ke YYYY-MM-DD.
+    Mendukung format Indonesia/non-ISO seperti DD.MM.YYYY, DD-MM-YY, dll.
+    Jika gagal, kembalikan date.today().isoformat().
+    """
+    if tanggal_raw is None:
+        return date.today().isoformat()
+
+    tgl_clean = str(tanggal_raw).lower().strip()
+    
+    # Tangani kata kunci relatif
+    if tgl_clean in ["hari ini", "today", "now", "sekarang", "null", "none", ""]:
+        return date.today().isoformat()
+    elif tgl_clean in ["kemarin", "yesterday"]:
+        return (date.today() - timedelta(days=1)).isoformat()
+
+    # Bersihkan karakter non-digit dan non-separator
+    tgl_clean = re.sub(r"[^\d./-]", "", tgl_clean)
+    
+    # Pisahkan komponen tanggal
+    parts = re.split(r"[./-]", tgl_clean)
+    
+    if len(parts) == 3:
+        p1, p2, p3 = parts
+        # 1. Format YYYY-MM-DD (tahun 4 digit di depan)
+        if len(p1) == 4 and len(p2) <= 2 and len(p3) <= 2:
+            try:
+                return date(int(p1), int(p2), int(p3)).isoformat()
+            except ValueError:
+                pass
+        # 2. Format DD-MM-YYYY (tahun 4 digit di belakang)
+        elif len(p3) == 4 and len(p1) <= 2 and len(p2) <= 2:
+            try:
+                return date(int(p3), int(p2), int(p1)).isoformat()
+            except ValueError:
+                pass
+        # 3. Format 2-digit tahun (DD-MM-YY atau YY-MM-DD)
+        elif len(p1) <= 2 and len(p2) <= 2 and len(p3) <= 2:
+            y1 = int(p1)
+            y3 = int(p3)
+            
+            # Coba dmy (DD-MM-YY)
+            try:
+                date_dmy = date(2000 + y3, int(p2), int(p1))
+            except ValueError:
+                date_dmy = None
+                
+            # Coba ymd (YY-MM-DD)
+            try:
+                date_ymd = date(2000 + y1, int(p2), int(p3))
+            except ValueError:
+                date_ymd = None
+                
+            if date_dmy and date_ymd:
+                # Jika keduanya valid, utamakan yang tahunnya berada di dekade wajar (2020-2035)
+                if 20 <= y1 <= 35 and not (20 <= y3 <= 35):
+                    return date_ymd.isoformat()
+                else:
+                    return date_dmy.isoformat()
+            elif date_dmy:
+                return date_dmy.isoformat()
+            elif date_ymd:
+                return date_ymd.isoformat()
+
+    # Fallback regex standard YYYY-MM-DD jika di dalam string masih tersisa format ISO
+    match = re.search(r"(\d{4})-(\d{2})-(\d{2})", tgl_clean)
+    if match:
+        return match.group(0)
+
+    return date.today().isoformat()
+
+
 def tambah_transaksi(
     nama:     str,
     harga:    float,
@@ -104,17 +178,7 @@ def tambah_transaksi(
     Mengembalikan ID transaksi yang baru dibuat.
     """
     # Normalisasi tanggal ke format YYYY-MM-DD
-    if tanggal is None:
-        tanggal = date.today().isoformat()
-    else:
-        import re
-        tgl_lower = str(tanggal).lower().strip()
-        if tgl_lower in ["hari ini", "today", "now", "sekarang", "null", "none", ""]:
-            tanggal = date.today().isoformat()
-        elif tgl_lower in ["kemarin", "yesterday"]:
-            tanggal = (date.today() - timedelta(days=1)).isoformat()
-        elif not re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_lower):
-            tanggal = date.today().isoformat()
+    tanggal = normalisasi_tanggal(tanggal)
 
     total = round(harga * qty, 2)
 
@@ -183,7 +247,11 @@ def _periode_ke_tanggal(periode: str) -> tuple[str, str]:
 
     elif periode == "bulan_ini":
         awal = today.replace(day=1)
-        return awal.isoformat(), today.isoformat()
+        # Cari hari terakhir bulan ini
+        from calendar import monthrange
+        _, hari_terakhir = monthrange(today.year, today.month)
+        akhir = today.replace(day=hari_terakhir)
+        return awal.isoformat(), akhir.isoformat()
 
     elif periode == "bulan_lalu":
         awal_bulan_ini = today.replace(day=1)
@@ -192,7 +260,7 @@ def _periode_ke_tanggal(periode: str) -> tuple[str, str]:
         return awal_bln_lalu.isoformat(), akhir_bln_lalu.isoformat()
 
     elif periode == "semua":
-        return "2000-01-01", today.isoformat()
+        return "2000-01-01", "2099-12-31"
 
     else:
         # Format 'YYYY-MM' → bulan tertentu
