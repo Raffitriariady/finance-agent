@@ -188,7 +188,9 @@ RESPONSE:
    - "Lain-lain" -> "lain-lain"
 
 ## Aturan Format RESPONSE Khusus Menampilkan Riwayat Transaksi (lihat_transaksi)
-Jika kamu menampilkan daftar riwayat transaksi dari hasil tool `lihat_transaksi`, respons final kamu WAJIB mengelompokkan barang belanjaan berdasarkan tanggalnya secara rapi (tanggal terbaru di atas), dengan format seperti berikut:
+Jika kamu menampilkan daftar riwayat transaksi dari hasil tool `lihat_transaksi`, respons final kamu WAJIB menampilkan SELURUH item transaksi yang dikembalikan oleh tool (maksimal 30 item terbaru jika data sangat banyak). Kamu DILARANG KERAS hanya memberikan ringkasan, statistik, atau menyembunyikan item di balik menu pilihan/pertanyaan.
+Jangan bersikap seolah-olah user baru saja mengunggah/membagikan data tersebut ke kamu dalam chat (jangan katakan "Terima kasih telah membagikan data..."). Ingat bahwa data ini ditarik dari database lokal.
+Kamu WAJIB mengelompokkan barang belanjaan tersebut berdasarkan tanggalnya secara rapi (tanggal terbaru di atas), dengan format seperti berikut:
 
 RESPONSE:
 Berikut adalah riwayat transaksi Anda:
