@@ -106,6 +106,14 @@ def normalisasi_tanggal(tanggal_raw: Optional[str]) -> str:
         return date.today().isoformat()
     elif tgl_clean in ["kemarin", "yesterday"]:
         return (date.today() - timedelta(days=1)).isoformat()
+        
+    # Tangani offset hari relatif angka bulat (seperti "-2", "-1", "1")
+    if re.match(r"^[+-]?\d+$", tgl_clean):
+        try:
+            offset_days = int(tgl_clean)
+            return (date.today() + timedelta(days=offset_days)).isoformat()
+        except ValueError:
+            pass
 
     # Bersihkan karakter non-digit dan non-separator
     tgl_clean = re.sub(r"[^\d./-]", "", tgl_clean)

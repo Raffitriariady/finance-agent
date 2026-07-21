@@ -252,13 +252,18 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
             action, params, response_final = _parse_react_response(output_llm)
             
             # Jika LLM memutuskan untuk menjalankan action (Tool)
-            # Jika LLM memutuskan untuk menjalankan action (Tool)
             if action and action in agent_tools.MAP_TOOLS:
                 print(f"[AGENT] Menjalankan Tool: {action} dengan params: {params}")
                 
                 # Eksekusi tool
                 hasil_tool = agent_tools.jalankan_tool(action, params or {})
                 print(f"[AGENT] Hasil Tool (Observation): {hasil_tool[:200]}...")
+                
+                # JIKA tool pencatatan berhasil dijalankan di dalam ReAct loop,
+                # kembalikan langsung hasilnya (tidak perlu memanggil LLM lagi untuk konfirmasi)
+                if action in ["catat_pengeluaran", "catat_pengeluaran_dari_teks"]:
+                    print(f"[AGENT] Tool pencatatan selesai. Mengembalikan hasil langsung (shortcut).")
+                    return hasil_tool
                 
                 # Tambahkan observasi sebagai pesan user di history
                 messages.append({"role": "user", "content": f"OBSERVATION: {hasil_tool}"})
