@@ -24,7 +24,8 @@ from typing import Optional, Union
 import ollama
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from agent.prompts import PARSE_RECEIPT_PROMPT
+from agent.prompts import PARSE_RECEIPT_PROMPT, POLISH_RECEIPT_PROMPT
+from tools.metrics import catat_performa_llm
 
 # ── KONFIGURASI ───────────────────────────────────────────────
 VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "qwen2.5vl:3b")
@@ -116,6 +117,66 @@ def _ekstrak_json(teks: str) -> Optional[dict]:
 
 
 # ═════════════════════════════════════════════════════════════
+# HELPER: Normalisasi Singkatan Struk via Text LLM
+# ═════════════════════════════════════════════════════════════
+
+def _poles_hasil_struk(hasil_raw: dict) -> dict:
+    """
+    Mengirimkan hasil OCR mentah dari model vision ke model teks
+    untuk menormalkan singkatan nama barang dan nama toko.
+    """
+    if not hasil_raw or not hasil_raw.get("items"):
+        return hasil_raw
+        
+    print(f"[VISION-POLISH] Merapikan singkatan struk menggunakan {TEXT_MODEL}...")
+    
+    data_konteks = {
+        "merchant": hasil_raw.get("merchant", ""),
+        "items": [
+            {
+                "nama": item.get("nama", ""),
+                "harga_satuan": item.get("harga_satuan", 0),
+                "qty": item.get("qty", 1),
+                "subtotal": item.get("subtotal", 0)
+            }
+            for item in hasil_raw.get("items", [])
+        ]
+    }
+    
+    pesan = [
+        {"role": "system", "content": POLISH_RECEIPT_PROMPT},
+        {"role": "user", "content": f"Rapikan JSON berikut:\n\n{json.dumps(data_konteks)}"}
+    ]
+    
+    try:
+        response = ollama.chat(model=TEXT_MODEL, messages=pesan)
+        
+        try:
+            catat_performa_llm(TEXT_MODEL, response)
+        except Exception as me:
+            print(f"[METRICS ERROR] Gagal mencatat performa polish: {me}")
+            
+        isi = response.message.content.strip()
+        hasil_polished = _ekstrak_json(isi)
+        
+        if hasil_polished and "items" in hasil_polished:
+            if hasil_polished.get("merchant"):
+                hasil_raw["merchant"] = hasil_polished["merchant"]
+                
+            for i, item in enumerate(hasil_raw["items"]):
+                if i < len(hasil_polished["items"]):
+                    nama_rapi = hasil_polished["items"][i].get("nama")
+                    if nama_rapi:
+                        item["nama_asli_struk"] = item.get("nama", "")
+                        item["nama"] = nama_rapi
+                        
+    except Exception as e:
+        print(f"[VISION-POLISH ERROR] Gagal merapikan singkatan: {e}")
+        
+    return hasil_raw
+
+
+# ═════════════════════════════════════════════════════════════
 # PARSE GAMBAR STRUK → DATA TRANSAKSI
 # ═════════════════════════════════════════════════════════════
 
@@ -151,6 +212,10 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
 
     try:
         response = ollama.chat(model=VISION_MODEL, messages=pesan)
+        try:
+            catat_performa_llm(VISION_MODEL, response)
+        except Exception as me:
+            print(f"[METRICS] Gagal mencatat: {me}")
         isi      = response.message.content.strip()
 
         hasil = _ekstrak_json(isi)
@@ -173,6 +238,12 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
                 sub_raw = item.get("subtotal")
                 total_sum += float(sub_raw) if sub_raw is not None else 0.0
             hasil["total"] = total_sum
+
+        # Poles hasil struk untuk merapikan singkatan teks nama barang dan toko
+        try:
+            hasil = _poles_hasil_struk(hasil)
+        except Exception as pe:
+            print(f"[VISION-POLISH WARNING] Skip poles karena error: {pe}")
 
         return hasil
 

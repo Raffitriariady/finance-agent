@@ -20,6 +20,7 @@ load_dotenv(override=True)
 
 from tools import database
 from agent.prompts import REPORT_PROMPT, ANALISIS_PROMPT
+from tools.metrics import catat_performa_llm
 
 # ── KONFIGURASI ───────────────────────────────────────────────
 TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M")
@@ -180,6 +181,10 @@ def buat_laporan(periode: str = "hari_ini", format_tipe: str = "singkat") -> str
                 model=TEXT_MODEL,
                 messages=[{"role": "user", "content": prompt_input}]
             )
+            try:
+                catat_performa_llm(TEXT_MODEL, response)
+            except Exception as me:
+                print(f"[METRICS] Gagal mencatat: {me}")
             return response.message.content.strip()
         except Exception as e:
             return (
@@ -234,6 +239,10 @@ def analisis_keuangan(pertanyaan: str, periode: str = "bulan_ini") -> str:
             model=TEXT_MODEL,
             messages=[{"role": "user", "content": prompt_input}]
         )
+        try:
+            catat_performa_llm(TEXT_MODEL, response)
+        except Exception as me:
+            print(f"[METRICS] Gagal mencatat: {me}")
         return response.message.content.strip()
     except Exception as e:
         return f"❌ Maaf, saya tidak bisa melakukan analisis saat ini.\nDetail: {e}"

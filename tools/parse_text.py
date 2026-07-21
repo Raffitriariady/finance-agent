@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 load_dotenv(override=True)
 
 from agent.prompts import PARSE_TEXT_PROMPT, CATEGORIZE_PROMPT
+from tools.metrics import catat_performa_llm
 
 # ── KONFIGURASI ───────────────────────────────────────────────
 TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M")
@@ -94,6 +95,10 @@ def parse_teks_pengeluaran(teks: str) -> dict:
 
     try:
         response = ollama.chat(model=TEXT_MODEL, messages=pesan)
+        try:
+            catat_performa_llm(TEXT_MODEL, response)
+        except Exception as me:
+            print(f"[METRICS] Gagal mencatat: {me}")
         isi      = response.message.content.strip()
 
         hasil = _ekstrak_json(isi)
@@ -157,6 +162,10 @@ def kategorikan_item(nama_item: str) -> str:
 
     try:
         response = ollama.chat(model=TEXT_MODEL, messages=pesan)
+        try:
+            catat_performa_llm(TEXT_MODEL, response)
+        except Exception as me:
+            print(f"[METRICS] Gagal mencatat: {me}")
         hasil    = response.message.content.strip()
 
         # Cek apakah hasilnya salah satu kategori valid

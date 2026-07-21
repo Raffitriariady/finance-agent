@@ -23,6 +23,7 @@ if __package__ or "." in __name__:
     from .prompts import SYSTEM_PROMPT, TOOL_PROMPT
 else:
     import tools as agent_tools
+from tools.metrics import catat_performa_llm
     from prompts import SYSTEM_PROMPT, TOOL_PROMPT
 
 
@@ -205,6 +206,10 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                     "temperature": 0.1  # Gunakan temperature rendah agar patuh format
                 }
             )
+            try:
+                catat_performa_llm(TEXT_MODEL, response)
+            except Exception as me:
+                print(f"[METRICS] Gagal mencatat: {me}")
             output_llm = response.message.content.strip()
             
             # Truncate jika model mengabaikan stop token dan berhalusinasi Observation sendiri

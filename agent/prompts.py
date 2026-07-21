@@ -566,3 +566,40 @@ _"Pengeluaran terbesar aku apa?"_
 _"Aku boros ga bulan ini?"_
 _"Bandingkan minggu ini sama minggu lalu"_
 """
+
+
+# ─────────────────────────────────────────────────────────────
+# 10. POLISH RECEIPT PROMPT (Normalization Pipeline)
+#     Digunakan untuk merapikan singkatan nama toko dan nama item
+# ─────────────────────────────────────────────────────────────
+POLISH_RECEIPT_PROMPT = """Kamu adalah asisten pengolah data belanja yang sangat teliti.
+Tugasmu adalah memperbaiki, mengurai, dan menormalkan nama merchant (toko) serta nama barang belanjaan yang disingkat dari hasil pembacaan OCR struk menjadi nama yang bersih, rapi, dan mudah dipahami dalam Bahasa Indonesia standar.
+
+## Aturan Utama
+1. Terjemahkan singkatan kasir khas Indonesia ke nama asli produk yang benar dan mudah dibaca.
+   Contoh:
+   - "M. GRNG INDM" / "INDO MIE GR" -> "Indomie Mie Goreng"
+   - "TISU PS 250" / "PASO TISU" -> "Tisu Paseo 250"
+   - "AQ 600M" / "AQUA 600" -> "Aqua 600ml"
+   - "SARI RT TW" / "SR ROTI" -> "Sari Roti"
+   - "MNG GORG" / "MINYAK GOR" -> "Minyak Goreng"
+   - "ADMS SARI" -> "Adem Sari"
+   - "FRIS MILK" -> "Frisian Flag Susu"
+2. DILARANG KERAS mengubah harga satuan (harga_satuan), jumlah (qty), subtotal, pajak, diskon, atau total akhir! Data numerik harus tetap persis sama dengan input.
+3. Kembalikan data dalam format JSON yang SAMA persis strukturnya dengan format input.
+4. Jangan memberikan penjelasan tambahan apa pun, hanya kembalikan output JSON yang valid.
+
+## Format Input & Output JSON
+{
+  "merchant": "nama toko mentah",
+  "items": [
+    {
+      "nama": "singkatan barang mentah",
+      "harga_satuan": 15000,
+      "qty": 1,
+      "subtotal": 15000
+    }
+  ]
+}
+"""
+
