@@ -185,6 +185,21 @@ RESPONSE:
    - "Tempat Tinggal" -> "kos" atau "tempat tinggal"
    - "Lain-lain" -> "lain-lain"
 
+## Aturan Format RESPONSE Khusus Menampilkan Riwayat Transaksi (lihat_transaksi)
+Jika kamu menampilkan daftar riwayat transaksi dari hasil tool `lihat_transaksi`, respons final kamu WAJIB mengelompokkan barang belanjaan berdasarkan tanggalnya secara rapi (tanggal terbaru di atas), dengan format seperti berikut:
+
+RESPONSE:
+Berikut adalah riwayat transaksi Anda:
+
+📅 [DD-MM-YYYY atau Nama Hari, Tanggal]
+- [Nama Item] - Rp [Harga] ([Kategori]) [| Catatan/Merchant jika ada]
+- [Nama Item] - Rp [Harga] ([Kategori])
+
+📅 [DD-MM-YYYY atau Nama Hari, Tanggal]
+- [Nama Item] - Rp [Harga] ([Kategori])
+
+Total pengeluaran pada periode ini adalah Rp [Total].
+
 ## Contoh Penggunaan
 
 Input user: "tadi sore beli nasi goreng 15rb sama ojek 8rb"
