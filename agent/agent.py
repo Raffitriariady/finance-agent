@@ -228,7 +228,8 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
             action, params, response_final = _parse_react_response(output_llm)
             
             # Jika LLM memutuskan untuk menjalankan action (Tool)
-            if action:
+            # Jika LLM memutuskan untuk menjalankan action (Tool)
+            if action and action in agent_tools.MAP_TOOLS:
                 print(f"[AGENT] Menjalankan Tool: {action} dengan params: {params}")
                 
                 # Eksekusi tool
@@ -241,15 +242,22 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 # Lanjut ke iterasi berikutnya (loop pemikiran berikutnya)
                 continue
                 
-            # Jika LLM memberikan respon final ke user
-            elif response_final:
-                print(f"[AGENT] Menyelesaikan tugas. Respons final ditemukan.")
-                return response_final
-                
+            # Jika LLM memberikan respon final ke user atau memanggil aksi tidak dikenal (seperti "ACTION: Tidak perlu tool")
             else:
-                # Fallback jika model stuck / format rusak
-                print(f"[AGENT] WARNING: Format tidak dikenal, mengembalikan raw output.")
-                return output_llm
+                if response_final:
+                    print(f"[AGENT] Menyelesaikan tugas. Respons final ditemukan.")
+                    return response_final
+                
+                print(f"[AGENT] Menyelesaikan tugas. Aksi tidak dikenal atau tidak memanggil tool.")
+                # Bersihkan teks dari format THOUGHT, ACTION, PARAMS jika ada, untuk dijadikan respons final
+                cleaned = output_llm
+                cleaned = re.sub(r"THOUGHT:\s*", "", cleaned, flags=re.IGNORECASE)
+                cleaned = re.sub(r"ACTION:\s*[^\n]*", "", cleaned, flags=re.IGNORECASE)
+                cleaned = re.sub(r"PARAMS:\s*\{.*?\}", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+                cleaned = cleaned.strip()
+                if not cleaned:
+                    cleaned = output_llm
+                return cleaned
                 
         except Exception as e:
             print(f"[AGENT] ERROR: {e}")
