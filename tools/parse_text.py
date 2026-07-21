@@ -36,31 +36,83 @@ TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF
 
 def _ekstrak_json(teks: str) -> Optional[dict]:
     """
-    Ekstrak JSON dari respons LLM yang mungkin berisi teks tambahan.
-    LLM kadang menambahkan penjelasan di luar JSON — fungsi ini
-    mencari bagian JSON-nya saja.
+    Ekstrak JSON dari respons LLM.
+    Mendukung pencocokan kurung kurawal terluar (brace-matching),
+    pembersihan trailing commas, dan fallback ast.literal_eval untuk Python dict.
     """
+    if not teks or not teks.strip():
+        return None
+
+    teks_clean = teks.strip()
+    
     # Coba parse langsung dulu
     try:
-        return json.loads(teks.strip())
+        return json.loads(teks_clean)
     except json.JSONDecodeError:
         pass
 
-    # Cari blok JSON di dalam ```json ... ``` (markdown code block)
-    match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", teks, re.DOTALL)
-    if match:
-        try:
-            return json.loads(match.group(1))
-        except json.JSONDecodeError:
-            pass
+    # 1. Cari kurung kurawal pertama '{'
+    start_idx = teks_clean.find('{')
+    if start_idx == -1:
+        return None
 
-    # Cari kurung kurawal pertama sampai terakhir
-    match = re.search(r"\{.*\}", teks, re.DOTALL)
-    if match:
-        try:
-            return json.loads(match.group(0))
-        except json.JSONDecodeError:
-            pass
+    # 2. Lakukan brace matching untuk mencari pasangan kurung kurawal '}' terluar
+    brace_count = 0
+    in_string = False
+    escape = False
+    json_str = None
+
+    for i in range(start_idx, len(teks_clean)):
+        char = teks_clean[i]
+        
+        # Tangani string quotes untuk menghindari pencocokan di dalam string literal
+        if char == '"' and not escape:
+            in_string = not in_string
+        elif char == '\\' and in_string:
+            escape = not escape
+            continue
+            
+        if not in_string:
+            if char == '{':
+                brace_count += 1
+            elif char == '}':
+                brace_count -= 1
+                if brace_count == 0:
+                    json_str = teks_clean[start_idx:i+1]
+                    break
+        escape = False
+
+    if not json_str:
+        # Fallback jika brace-matching gagal, gunakan regex greedy
+        match = re.search(r"\{.*\}", teks_clean, re.DOTALL)
+        if match:
+            json_str = match.group(0)
+        else:
+            return None
+
+    # 3. Parsing JSON string yang berhasil diekstrak
+    try:
+        return json.loads(json_str)
+    except json.JSONDecodeError:
+        pass
+
+    # 4. Fallback A: Bersihkan trailing commas (khas kesalahan model LLM)
+    try:
+        # Hapus koma di akhir array/object (misal [1, 2, ] -> [1, 2] atau {"a": 1, } -> {"a": 1})
+        clean_str = re.sub(r',\s*([\]}])', r'\1', json_str)
+        return json.loads(clean_str)
+    except json.JSONDecodeError:
+        pass
+
+    # 5. Fallback B: Evaluasi sebagai dict Python (menggunakan ast.literal_eval)
+    # Berguna jika LLM menggunakan single-quotes atau None/True/False (Python format)
+    try:
+        import ast
+        parsed_dict = ast.literal_eval(json_str)
+        if isinstance(parsed_dict, dict):
+            return parsed_dict
+    except Exception:
+        pass
 
     return None
 
@@ -94,7 +146,7 @@ def parse_teks_pengeluaran(teks: str) -> dict:
     ]
 
     try:
-        response = ollama.chat(model=TEXT_MODEL, messages=pesan)
+        response = ollama.chat(model=TEXT_MODEL, messages=pesan, format="json")
         try:
             catat_performa_llm(TEXT_MODEL, response)
         except Exception as me:
