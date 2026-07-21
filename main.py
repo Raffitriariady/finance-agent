@@ -477,6 +477,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_histories[chat_id] = riwayat[-10:]
     
     # Kirim respons ke user Telegram
+    if not respons_agent or not respons_agent.strip():
+        respons_agent = "Maaf, saya tidak menerima respons yang jelas dari model. Silakan coba kirim ulang pesan Anda. 😊"
     await update.message.reply_text(respons_agent, parse_mode="Markdown")
 
 

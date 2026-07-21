@@ -268,7 +268,7 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 
             # Jika LLM memberikan respon final ke user atau memanggil aksi tidak dikenal (seperti "ACTION: Tidak perlu tool")
             else:
-                if response_final:
+                if response_final and response_final.strip():
                     print(f"[AGENT] Menyelesaikan tugas. Respons final ditemukan.")
                     return response_final
                 
@@ -278,9 +278,13 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 cleaned = re.sub(r"THOUGHT:\s*", "", cleaned, flags=re.IGNORECASE)
                 cleaned = re.sub(r"ACTION:\s*[^\n]*", "", cleaned, flags=re.IGNORECASE)
                 cleaned = re.sub(r"PARAMS:\s*\{.*?\}", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
-                cleaned = cleaned.strip()
-                if not cleaned:
-                    cleaned = output_llm
+                
+                # Pembersihan tag think ekstra untuk keamanan ganda jika tersisa
+                cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
+                cleaned = cleaned.replace("</think>", "").strip()
+                
+                if not cleaned or not cleaned.strip():
+                    cleaned = "Maaf, saya kesulitan merangkum jawaban saat ini. Bisa tolong ulangi pertanyaannya? 😊"
                 return cleaned
                 
         except Exception as e:
