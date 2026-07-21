@@ -148,6 +148,7 @@ def tool_catat_pengeluaran_dari_teks(teks: str) -> str:
         hasil = parse_text.proses_teks_pengeluaran(teks)
         
         if hasil.get("error"):
+            print(f"[TOOL ERROR] Raw LLM output was:\n{hasil.get('raw')}")
             return f"Gagal mencatat transaksi: {hasil['error']}"
             
         transaksi = hasil.get("transaksi", [])
