@@ -22,8 +22,10 @@ from datetime import date
 from typing import Optional, Union
 
 import ollama
+from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+load_dotenv(override=True)
 from agent.prompts import PARSE_RECEIPT_PROMPT, POLISH_RECEIPT_PROMPT
 from tools.metrics import catat_performa_llm
 
