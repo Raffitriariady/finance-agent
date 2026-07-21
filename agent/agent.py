@@ -39,10 +39,18 @@ def _parse_react_response(teks: str) -> Tuple[Optional[str], Optional[dict], Opt
     Returns:
         Tuple: (action_name, params_dict, final_response)
     """
-    # Cari ACTION dan PARAMS
-    action_match = re.search(r"ACTION:\s*([a-zA-Z0-9_]+)", teks)
-    params_match = re.search(r"PARAMS:\s*(\{.*\})", teks, re.DOTALL)
-    response_match = re.search(r"RESPONSE:\s*(.*)", teks, re.DOTALL)
+    # 1. Bersihkan tag think/reasoning jika ada
+    teks_clean = re.sub(r"<think>.*?</think>", "", teks, flags=re.DOTALL).strip()
+    # Bersihkan sisa tag </think> yatim piatu yang mungkin tertinggal
+    teks_clean = teks_clean.replace("</think>", "").strip()
+    
+    # 2. Cari RESPONSE secara eksplisit
+    response_match = re.search(r"RESPONSE:\s*(.*)", teks_clean, re.DOTALL)
+    final_response = response_match.group(1).strip() if response_match else None
+    
+    # 3. Cari ACTION dan PARAMS
+    action_match = re.search(r"ACTION:\s*([a-zA-Z0-9_]+)", teks_clean)
+    params_match = re.search(r"PARAMS:\s*(\{.*\})", teks_clean, re.DOTALL)
     
     action = action_match.group(1).strip() if action_match else None
     
@@ -60,19 +68,28 @@ def _parse_react_response(teks: str) -> Tuple[Optional[str], Optional[dict], Opt
                     params = json.loads(json_match.group(0))
                 except Exception:
                     pass
+
+    # 4. Tangani fallback jika model langsung membalas tanpa tag RESPONSE,
+    # atau menulis teks jawaban setelah baris PARAMS/ACTION
+    if not final_response:
+        # Jika ada baris PARAMS:, ambil seluruh teks di bawah baris PARAMS tersebut
+        params_line_match = re.search(r"PARAMS:[^\n]*\n(.*)", teks_clean, re.DOTALL)
+        if params_line_match:
+            candidate = params_line_match.group(1).strip()
+            if candidate:
+                final_response = candidate
+        
+        # Jika tidak ada PARAMS tapi ada ACTION:, ambil teks di bawah ACTION
+        elif action_match:
+            action_line_match = re.search(r"ACTION:[^\n]*\n(.*)", teks_clean, re.DOTALL)
+            if action_line_match:
+                candidate = action_line_match.group(1).strip()
+                if candidate:
+                    final_response = candidate
                     
-    final_response = response_match.group(1).strip() if response_match else None
-    
-    # Jika tidak ada ACTION tapi ada teks biasa, dan tidak dideklarasikan RESPONSE secara eksplisit
-    if not action and not final_response:
-        # Jika LLM langsung membalas tanpa format THOUGHT/ACTION/RESPONSE
-        # Kita anggap seluruh isi teks adalah response final
-        # (terutama jika model tidak patuh pada format ReAct)
-        cleaned_text = teks.replace("THOUGHT:", "").strip()
-        # Jika masih ada sisa pemikiran, bersihkan
-        if "RESPONSE:" in cleaned_text:
-            final_response = cleaned_text.split("RESPONSE:")[-1].strip()
+        # Jika sama sekali tidak menggunakan format ReAct, bersihkan THOUGHT dan jadikan respons final
         else:
+            cleaned_text = teks_clean.replace("THOUGHT:", "").strip()
             final_response = cleaned_text
             
     return action, params, final_response
