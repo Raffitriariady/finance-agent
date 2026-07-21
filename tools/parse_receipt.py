@@ -38,21 +38,10 @@ TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "gemma4")
 # HELPER: Konversi Gambar ke Base64 (dengan Kompresi jika bisa)
 # ═════════════════════════════════════════════════════════════
 
-def _gambar_ke_base64(sumber: Union[str, bytes]) -> str:
+def _kompres_gambar_ke_bytes(sumber: Union[str, bytes], max_size: int = 1600) -> bytes:
     """
-    Konversi gambar ke string base64 murni tanpa kompresi.
-    """
-    if isinstance(sumber, bytes):
-        return base64.b64encode(sumber).decode("utf-8")
-
-    with open(sumber, "rb") as f:
-        return base64.b64encode(f.read()).decode("utf-8")
-
-
-def _gambar_ke_base64_kompres(sumber: Union[str, bytes], max_size: int = 1600) -> str:
-    """
-    Konversi gambar ke string base64 dengan memperkecil resolusi
-    menggunakan Pillow jika terinstal untuk mengurangi jumlah visual tokens.
+    Konversi gambar ke bytes JPEG dengan memperkecil resolusi
+    menggunakan Pillow jika terinstal untuk menghemat visual tokens.
     """
     try:
         from PIL import Image
@@ -82,10 +71,13 @@ def _gambar_ke_base64_kompres(sumber: Union[str, bytes], max_size: int = 1600) -
         # Simpan hasil kompresi ke bytes JPEG
         buffer = io.BytesIO()
         img.save(buffer, format="JPEG", quality=85)
-        return base64.b64encode(buffer.getvalue()).decode("utf-8")
-    except ImportError:
-        # Fallback jika Pillow tidak terinstal
-        return _gambar_ke_base64(sumber)
+        return buffer.getvalue()
+    except Exception:
+        # Fallback jika Pillow tidak terinstal atau gagal
+        if isinstance(sumber, bytes):
+            return sumber
+        with open(sumber, "rb") as f:
+            return f.read()
 
 
 def _ekstrak_json(teks: str) -> Optional[dict]:
@@ -248,20 +240,16 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
     """
     try:
         # Coba kompres gambar terlebih dahulu agar super ringan
-        img_b64 = _gambar_ke_base64_kompres(gambar)
+        img_bytes = _kompres_gambar_ke_bytes(gambar)
     except Exception as e:
-        # Fallback menggunakan original jika gagal kompres
-        try:
-            img_b64 = _gambar_ke_base64(gambar)
-        except Exception as ex:
-            return {"error": f"Gagal membaca gambar: {ex}", "items": []}
+        return {"error": f"Gagal memproses gambar: {e}", "items": []}
 
     print(f"[VISION] Menganalisis struk langsung menggunakan {VISION_MODEL}...")
     pesan = [
         {
             "role"   : "user",
             "content": PARSE_RECEIPT_PROMPT + "\n\nAnalisis foto struk ini dan kembalikan JSON.",
-            "images" : [img_b64],
+            "images" : [img_bytes],
         }
     ]
 
