@@ -316,6 +316,7 @@ Tugasmu adalah membaca foto struk belanja dan mengonversi informasi di dalamnya 
    - "ABC SMBL EXT PDS" -> "Sambal ABC Extra Pedas"
    - "BAMBOE NASI GRG" -> "Bumbu Bamboe Nasi Goreng"
    - "TASTY BAKMI AYM" -> "Tasty Bakmi Ayam"
+   - "TASTY BAKMI TRYK" -> "Tasty Bakmi Teriyaki"
    - "AQ 600M" / "AQUA 600" -> "Aqua 600ml"
    - "MNG GORG" / "MIAK GOR" -> "Minyak Goreng"
    - "TISU PS 250" -> "Tisu Paseo 250"
