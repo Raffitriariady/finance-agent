@@ -91,10 +91,16 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
     """
     # ── DETEKSI OTOMATIS TRANSAKSI PENCATATAN ──────────────────
     # Agar tidak melewati loop ReAct (yang rawan dilewati/halusinasi oleh model kecil 3B),
-    # kita cek apakah pesan mengandung indikasi pencatatan langsung.
-    tanya_words = ["berapa", "apakah", "kapan", "siapa", "tampilkan", "lihat", "riwayat", "laporan", "help", "start", "hapus", "delete", "cancel", "batal", "budget", "ekspor", "export", "?", "kategori", "analisis", "bandingkan", "boros"]
+    # kita cek apakah pesan mengandung indikasi pertanyaan atau perintah non-pencatatan.
     pesan_lower = pesan_user.lower()
-    is_tanya = any(w in pesan_lower for w in tanya_words)
+    tanya_patterns = [
+        r"\bapa\b", r"\bsiapa\b", r"\bmengapa\b", r"\bkenapa\b", r"\bbagaimana\b", 
+        r"\bmana\b", r"\bberapa\b", r"\bkapan\b", r"\bapakah\b", r"\badakah\b",
+        r"\btunjukkan\b", r"\btampilkan\b", r"\blihat\b", r"\briwayat\b", r"\blaporan\b",
+        r"\bhelp\b", r"\bstart\b", r"\bhapus\b", r"\bdelete\b", r"\bbudget\b",
+        r"\bekspor\b", r"\bexport\b", r"\bada\b", r"\bcek\b", r"\bdaftar\b", r"\bshow\b"
+    ]
+    is_tanya = any(re.search(pat, pesan_lower) for pat in tanya_patterns) or "?" in pesan_lower
     
     # ── DETEKSI PERINTAH RIWAYAT ──────────────────────────────
     if any(w in pesan_lower for w in ["riwayat", "transaksi terakhir", "daftar pengeluaran", "daftar transaksi"]) and not any(w in pesan_lower for w in ["hapus", "delete", "clear", "bersihkan"]):
@@ -203,6 +209,7 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 messages=messages,
                 options={
                     "num_ctx": 4096,
+                    "num_predict": 1024,
                     "stop": ["OBSERVATION:", "Observation:", "Observe:", "Observasi:"],
                     "temperature": 0.1  # Gunakan temperature rendah agar patuh format
                 }

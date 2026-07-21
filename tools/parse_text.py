@@ -66,6 +66,7 @@ def parse_teks_pengeluaran(teks: str) -> dict:
             messages=pesan,
             options={
                 "num_ctx": 4096,
+                "num_predict": 512,
                 "temperature": 0.1,
             }
         )
