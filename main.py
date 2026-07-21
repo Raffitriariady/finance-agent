@@ -346,17 +346,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     from tools import google_sheets
                     from datetime import date, timedelta
-                    tgl_struk = hasil_struk.get("tanggal") or date.today().isoformat()
-                    
-                    # Normalisasi format tanggal untuk Google Sheet
-                    import re
-                    tgl_lower = str(tgl_struk).lower().strip()
-                    if tgl_lower in ["hari ini", "today", "now", "sekarang", "null", "none", ""]:
-                        tgl_struk = date.today().isoformat()
-                    elif tgl_lower in ["kemarin", "yesterday"]:
-                        tgl_struk = (date.today() - timedelta(days=1)).isoformat()
-                    elif not re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_lower):
-                        tgl_struk = date.today().isoformat()
+                    from tools.database import normalisasi_tanggal
+                    tgl_struk = normalisasi_tanggal(hasil_struk.get("tanggal"))
 
                     sukses_sheet = google_sheets.ekspor_transaksi_ke_sheet(
                         items_transaksi,

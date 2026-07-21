@@ -154,20 +154,7 @@ def tool_catat_pengeluaran_dari_teks(teks: str) -> str:
         if not transaksi:
             return "Tidak ada transaksi yang terdeteksi dalam teks."
             
-        tanggal = hasil.get("tanggal")
-        # Normalisasi tanggal ke format YYYY-MM-DD
-        from datetime import timedelta
-        if not tanggal:
-            tanggal = date.today().isoformat()
-        else:
-            import re
-            tgl_lower = str(tanggal).lower().strip()
-            if tgl_lower in ["hari ini", "today", "now", "sekarang", "null", "none", ""]:
-                tanggal = date.today().isoformat()
-            elif tgl_lower in ["kemarin", "yesterday"]:
-                tanggal = (date.today() - timedelta(days=1)).isoformat()
-            elif not re.match(r"^\d{4}-\d{2}-\d{2}$", tgl_lower):
-                tanggal = date.today().isoformat()
+        tanggal = database.normalisasi_tanggal(hasil.get("tanggal"))
 
         ids = database.tambah_banyak_transaksi(
             transaksi,
