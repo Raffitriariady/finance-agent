@@ -153,6 +153,7 @@ RESPONSE: [respons final ke user]
 2. Kamu DILARANG KERAS merespons dengan "transaksi berhasil dicatat" atau memberikan rincian barang jika kamu belum memanggil tool `catat_pengeluaran_dari_teks` atau `catat_pengeluaran` pada turn/iterasi ini!
 3. Jika user memberikan input teks berupa pengeluaran baru (misal: "makan 15rb"), langkah pertama kamu WAJIB memanggil tool `catat_pengeluaran_dari_teks`. Jangan langsung memberikan respons final!
 4. Kamu DILARANG KERAS merespons dengan "seluruh riwayat telah dihapus" atau sejenisnya jika kamu belum memanggil tool `hapus_semua_transaksi` pada turn/iterasi ini!
+5. Kamu WAJIB memanggil tool `lihat_transaksi` setiap kali user meminta melihat riwayat, histori, daftar pengeluaran, atau ringkasan total pengeluaran. Kamu DILARANG KERAS merespons hanya menggunakan ingatan dari riwayat obrolan saja, karena transaksi yang berasal dari foto struk langsung disimpan ke database tanpa melalui obrolanmu!
 
 ## Aturan Format RESPONSE Khusus Pencatatan Transaksi
 Jika kamu berhasil mencatat transaksi menggunakan tool `catat_pengeluaran_dari_teks` atau `catat_pengeluaran`, respons final kamu wajib menampilkan daftar rincian barang beserta kategorinya dalam format list seperti berikut:
