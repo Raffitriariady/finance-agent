@@ -135,12 +135,18 @@ def baca_struk_foto(gambar: Union[str, bytes]) -> dict:
             hasil["items"] = []
         if not hasil.get("tanggal"):
             hasil["tanggal"] = date.today().isoformat()
-        if "total" not in hasil or not hasil["total"]:
-            total_sum = 0.0
-            for item in hasil["items"]:
-                sub_raw = item.get("subtotal")
-                total_sum += float(sub_raw) if sub_raw is not None else 0.0
-            hasil["total"] = total_sum
+        # Validasi total secara matematis
+        total_items = sum(float(item.get("subtotal", 0)) for item in hasil.get("items", []))
+        diskon = float(hasil.get("diskon", 0))
+        pajak = float(hasil.get("pajak", 0))
+        total_kalkulasi = round(total_items - diskon + pajak, 2)
+        
+        total_parsed = float(hasil.get("total", 0)) if hasil.get("total") is not None else 0.0
+        
+        # Jika total kosong, 0, atau melenceng jauh dari total item (beda > Rp 50), koreksi otomatis
+        if total_parsed == 0.0 or abs(total_parsed - total_kalkulasi) > 50:
+            print(f"[VISION] Koreksi total belanja: dari {total_parsed} menjadi {total_kalkulasi} berdasarkan kalkulasi item.")
+            hasil["total"] = total_kalkulasi
 
         return hasil
 

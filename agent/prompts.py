@@ -325,6 +325,7 @@ Tugasmu adalah membaca foto struk belanja dan mengonversi informasi di dalamnya 
 2. Pada field "nama_asli_struk", tuliskan singkatan barang persis seperti yang tercetak di kertas struk (CAPITAL LETTERS sesuai struk).
 3. JANGAN mencampuradukkan kedua field ini! Field "nama" harus berupa nama produk lengkap yang rapi dan mudah dibaca oleh manusia.
 4. JANGAN mengarang nominal harga atau qty yang tidak terlihat jelas.
+5. DILARANG KERAS mengambil nominal pembayaran tunai/cash (TUNAI, BAYAR, CASH) atau uang kembalian (KEMBALI, CHANGE) sebagai "total" belanja. Field "total" haruslah Grand Total belanja yang sebenarnya (setelah dikurangi diskon/voucher dan ditambah pajak).
 
 ## FORMAT OUTPUT JSON (Hanya kembalikan JSON valid, tanpa penjelasan di luar JSON):
 {
