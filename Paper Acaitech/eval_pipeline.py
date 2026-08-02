@@ -70,11 +70,10 @@ def structure_with_llm(raw_text: str, text_model_name: str, temperature: float =
     prompt = (
         "You are an assistant that parses receipt data into strict JSON.\n"
         "Given the raw text extracted from a receipt below, parse it into JSON with these exact keys:\n"
-        '- "merchant_name": string, the name of the store.\n'
-        '- "total_price": number, the grand total paid.\n'
-        '- "menu_items_count": integer, the number of distinct items/menus bought (ignore sub-items or modifiers).\n\n'
+        '- "total_price": number or string, the grand total amount paid.\n'
+        '- "menu_items_count": integer, the number of distinct items/menus bought.\n\n'
         "If a field is not found, set it to null.\n"
-        "Return ONLY the raw JSON without markdown code blocks, explanations, or extra text.\n\n"
+        "Return ONLY valid raw JSON without markdown code blocks, explanations, or extra text.\n\n"
         f"Raw Receipt Text:\n{raw_text}"
     )
     
@@ -105,7 +104,6 @@ def parse_json_from_text(text: str) -> dict:
 def map_model_output(parsed_json: dict) -> dict:
     """Mapping hasil JSON LLM ke format dictionary string (standar evaluasi)."""
     return {
-        "merchant_name": str(parsed_json.get("merchant_name") or ""),
         "total_price": str(parsed_json.get("total_price") or ""),
         "menu_items_count": str(parsed_json.get("menu_items_count") or "0"),
     }
@@ -116,21 +114,12 @@ def map_cord_ground_truth(gt_json_str: str) -> dict:
     """
     try:
         gt = json.loads(gt_json_str)
-        # Struktur hirarki utama CORD-v2 ada di dalam "gt_parse"
         gt_parse = gt.get('gt_parse', {})
             
-        merchant_name = ""
         total_price = ""
         menu_items_count = 0
         
-        # Ekstraksi dari struktur 'gt_parse' (dict)
         if isinstance(gt_parse, dict):
-            store_section = gt_parse.get('store_name', {})
-            if isinstance(store_section, dict):
-                merchant_name = store_section.get('name', "")
-            elif isinstance(store_section, str):
-                merchant_name = store_section
-                
             total_section = gt_parse.get('total', {})
             if isinstance(total_section, dict):
                 total_price = total_section.get('total_price', "")
@@ -141,14 +130,12 @@ def map_cord_ground_truth(gt_json_str: str) -> dict:
             if isinstance(menu_section, list):
                 menu_items_count = len(menu_section)
             elif isinstance(menu_section, dict):
-                # Jika hanya ada 1 item, bentuknya dict bukan list
                 menu_items_count = 1
                 
         return {
-            "merchant_name": str(merchant_name).strip(),
             "total_price": str(total_price).strip(),
             "menu_items_count": str(menu_items_count),
         }
     except Exception as e:
         print(f"Error mapping GT: {e}")
-        return {"merchant_name": "", "total_price": "", "menu_items_count": "0"}
+        return {"total_price": "", "menu_items_count": "0"}

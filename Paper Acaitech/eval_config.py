@@ -45,8 +45,5 @@ SPEED_PROGRESS_FILE    = f"{RESULTS_DIR}/speed_progress.jsonl"
 OLLAMA_BASE_URL = "http://localhost:11434"
 
 # ── Field yang diukur akurasinya (setelah mapping dari CORD-v2) ──
-# Lihat eval_pipeline.py → map_cord_ground_truth() untuk detail mapping
+# Sesuai standar benchmark CORD-v2 (header/merchant di-anonymize)
 FIELDS_TO_EVALUATE = ["total_price", "menu_items_count"]
-# Catatan: "merchant_name" dan "date" di CORD-v2 sering kosong/tidak ada di semua sampel,
-# sehingga field utama yang andal di-evaluate adalah total_price dan menu item count.
-# Bisa di-extend setelah inspeksi awal struktur dataset.

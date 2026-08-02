@@ -196,7 +196,7 @@ def print_reports():
                 pipelines[pid] = []
             
             # format untuk compute_prf1
-            for field in ['total_price', 'menu_items_count', 'merchant_name']:
+            for field in ['total_price', 'menu_items_count']:
                 pipelines[pid].append({
                     "field": field,
                     "predicted": row['predicted'].get(field, ""),
