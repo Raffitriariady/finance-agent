@@ -11,7 +11,7 @@ Kuantisasi: GGUF (via Ollama) — bukan NF4.
 # ── Model Vision (Tahap 1: Baca Gambar Resi) ────────────────
 VLM_MODELS = [
     {"name": "qwen2.5vl:7b",                    "type": "generic"},    # V1: zero-shot generic
-    {"name": "qwen3vl-4b-receipt-extraction",    "type": "finetuned"}, # V2: fine-tuned CORD-v2
+    {"name": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",    "type": "finetuned"}, # V2: fine-tuned CORD-v2
 ]
 
 # ── Model Teks (Tahap 2: Strukturisasi & Kategorisasi) ──────
