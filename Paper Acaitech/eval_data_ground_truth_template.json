@@ -1,0 +1,16 @@
+{
+  "_readme": "Isi manual per foto resi. Nama file harus sama persis dengan file di folder eval_data/images/. Field bisa kamu sesuaikan dengan FIELDS_TO_EVALUATE di eval_config.py",
+
+  "resi_001.jpg": {
+    "merchant_name": "Indomaret",
+    "date": "2026-07-15",
+    "total_amount": "45000",
+    "category": "groceries"
+  },
+  "resi_002.jpg": {
+    "merchant_name": "Warung Padang Sederhana",
+    "date": "2026-07-16",
+    "total_amount": "28000",
+    "category": "food"
+  }
+}
