@@ -116,10 +116,8 @@ def map_cord_ground_truth(gt_json_str: str) -> dict:
     """
     try:
         gt = json.loads(gt_json_str)
-        # Struktur CORD-v2 biasanya tersimpan di dalam "valid_line" atau "gt_parse"
-        gt_parse = gt.get('valid_line', [])
-        if not gt_parse and 'gt_parse' in gt:
-            gt_parse = gt['gt_parse']
+        # Struktur hirarki utama CORD-v2 ada di dalam "gt_parse"
+        gt_parse = gt.get('gt_parse', {})
             
         merchant_name = ""
         total_price = ""
@@ -130,14 +128,21 @@ def map_cord_ground_truth(gt_json_str: str) -> dict:
             store_section = gt_parse.get('store_name', {})
             if isinstance(store_section, dict):
                 merchant_name = store_section.get('name', "")
+            elif isinstance(store_section, str):
+                merchant_name = store_section
                 
             total_section = gt_parse.get('total', {})
             if isinstance(total_section, dict):
                 total_price = total_section.get('total_price', "")
+            elif isinstance(total_section, str):
+                total_price = total_section
                 
             menu_section = gt_parse.get('menu', [])
             if isinstance(menu_section, list):
                 menu_items_count = len(menu_section)
+            elif isinstance(menu_section, dict):
+                # Jika hanya ada 1 item, bentuknya dict bukan list
+                menu_items_count = 1
                 
         return {
             "merchant_name": str(merchant_name).strip(),
