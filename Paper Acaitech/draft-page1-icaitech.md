@@ -94,23 +94,33 @@ Berikut adalah **referensi yang sudah dikumpulkan dan diverifikasi**, dikelompok
 
 ---
 
-## Catatan Penulisan untuk Raffi
+## Catatan Penulisan & Hasil Eksperimen Resmi
 
 > [!IMPORTANT]
-> **Struktur lengkap paper IEEE conference (6-8 halaman) biasanya:**
-> 1. ✅ Abstract + Keywords (sudah diupdate — v2)
-> 2. ✅ I. Introduction (sudah draft — v2)
-> 3. ⬜ II. Related Work (VLM for doc understanding, LLM benchmarking, receipt extraction)
-> 4. ⬜ III. Methodology (pipeline architecture, 6 konfigurasi model, dataset CORD-v2, metrik)
-> 5. ⬜ IV. Results and Discussion (tabel TPS/TTFT/F1 per konfigurasi, analisis speed-accuracy trade-off)
-> 6. ⬜ V. Conclusion and Future Work
-> 7. ⬜ References
-
-> [!NOTE]
-> **Update konfigurasi model (v2):** 2 VLM × 3 LLM = **6 kombinasi pipeline**
-> - VLM: Qwen2.5-VL 7B (generic) vs Qwen3-VL 4B (fine-tuned CORD-v2)
-> - LLM: Qwen2.5:14B-Instruct | Gemma3:4B | Llama3.1:8B
-> - Kuantisasi: **GGUF** (via Ollama) atau **AWQ** (via vLLM) — **bukan NF4**
+> **Tabel Hasil Eksperimen Resmi (NVIDIA RTX 4070 Ti 12GB - CORD-v2 Dataset, 100 Test Images):**
+> 
+> ### Tabel 1: Perbandingan Akurasi (Overall & Per-Field)
+> | # | Pipeline | Overall F1 | Overall Prec | Overall Rec | Total Price F1 | Items Count F1 |
+> |---|----------|------------|--------------|-------------|----------------|----------------|
+> | P1 | `Qwen2.5-VL 7B` + `Qwen2.5 14B` | 0.9106 | 0.8402 | 0.9939 | 0.9266 | **0.8950** |
+> | P2 | `Qwen2.5-VL 7B` + `Gemma 4B` | 0.8889 | 0.8000 | 1.0000 | 0.8889 | 0.8889 |
+> | P3 | `Qwen2.5-VL 7B` + `Llama3.1 8B` | 0.6598 | 0.4923 | 1.0000 | 0.8554 | 0.4000 |
+> | P4 | `Qwen3-VL 4B FT` + `Qwen2.5 14B` | 0.8920 | 0.8051 | 1.0000 | 0.9674 | 0.8095 |
+> | **P5** | **`Qwen3-VL 4B FT` + `Gemma 4B`** | **0.9256** | **0.8615** | **1.0000** | **0.9840** | 0.8636 |
+> | P6 | `Qwen3-VL 4B FT` + `Llama3.1 8B` | 0.6598 | 0.4948 | 0.9897 | 0.8889 | 0.3333 |
+> 
+> ### Tabel 2: Perbandingan Kecepatan & Throughput
+> | # | Pipeline | Vision TTFT | Vision TPS | Text LLM TPS | Total Latency |
+> |---|----------|-------------|------------|--------------|---------------|
+> | P1 | `Qwen2.5-VL 7B` + `Qwen2.5 14B` | 0.83s | 82.49 tok/s | 46.48 tok/s | 15.21s |
+> | P2 | `Qwen2.5-VL 7B` + `Gemma 4B` | 0.23s | 81.34 tok/s | 89.18 tok/s | 3.83s |
+> | P3 | `Qwen2.5-VL 7B` + `Llama3.1 8B` | 0.85s | 82.38 tok/s | 86.08 tok/s | 13.90s |
+> | P4 | `Qwen3-VL 4B FT` + `Qwen2.5 14B` | 0.49s | **116.47 tok/s** | 46.68 tok/s | 12.77s |
+> | **P5** | **`Qwen3-VL 4B FT` + `Gemma 4B`** | **0.13s** | 115.42 tok/s | **92.97 tok/s** | **2.46s** |
+> | P6 | `Qwen3-VL 4B FT` + `Llama3.1 8B` | 2.28s | 91.22 tok/s | 66.88 tok/s | 4.88s |
 
 > [!TIP]
-> **Tips dari dosen kamu:** Paper ICAITech bisa levelnya di bawah skripsi — jadi tidak perlu over-engineering bagian Related Work. Cukup 1-1.5 halaman, fokus pada gap yang kamu isi.
+> **Key Insight untuk Bab V (Discussion):** 
+> 1. Pipeline P5 (`Qwen3-VL 4B FT` + `Gemma 4B`) mencapai **F1 = 98.40%** khusus untuk `total_price` (Grand Total), membuktikan keunggulan fine-tuning VLM 4B pada ekstraksi data finansial spesifik.
+> 2. VLM 4B FT memproses decoding gambar 40% lebih cepat (115.4 tok/s vs 82.5 tok/s) dibanding VLM 7B Zero-shot.
+> 3. Llama3.1 8B mengalami penurunan Precision tajam pada `menu_items_count` (0.25 - 0.20) karena memproduksi teks penjelasan *conversational* sebelum angka JSON.
