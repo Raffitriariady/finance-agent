@@ -35,7 +35,7 @@ Halaman pertama paper IEEE conference biasanya terdiri dari:
 
 ### ABSTRACT (Draft)
 
-> The availability of 4-bit quantized open-weight large language models (LLMs) in GGUF format has made high-quality local inference feasible on consumer-grade GPUs without cloud API dependency. However, limited research has evaluated multi-model pipelines combining vision-language models (VLMs) and text language models for structured document understanding tasks on commodity hardware. This paper presents a performance and accuracy analysis of a two-stage VLM-LLM pipeline for automated receipt information extraction. In the first stage, a VLM processes receipt images to extract raw textual content; in the second stage, a text LLM categorizes and structures the output into a machine-readable JSON format. We evaluate two VLM variants—a generic zero-shot model (Qwen2.5-VL 7B) and a domain-fine-tuned model (Qwen3-VL 4B trained on CORD-v2)—each paired with three text LLMs from distinct model families (Qwen2.5 14B, Gemma 4B, and Llama3.1 8B), resulting in six pipeline configurations evaluated on an NVIDIA RTX 4070 Ti GPU (12GB VRAM). Using the CORD-v2 benchmark dataset of Indonesian receipt images, we measure inference speed (time to first token, total latency) and extraction accuracy (precision, recall, F1-score). Our results reveal that pairing a domain-fine-tuned 4B VLM with a lightweight 4B LLM (Gemma) achieves the optimal balance, attaining the highest accuracy (F1 = 0.9256) and the fastest throughput (2.46 seconds per receipt) by avoiding VRAM swapping overhead.
+> The availability of 4-bit quantized open-weight large language models (LLMs) in GGUF and AWQ formats has made high-quality local inference feasible on consumer-grade GPUs without cloud API dependency. However, limited research has evaluated multi-model pipelines combining vision-language models (VLMs) and text language models for structured document understanding tasks on commodity hardware. This paper presents a performance and accuracy analysis of a two-stage VLM-LLM pipeline for automated receipt information extraction. In the first stage, a VLM processes receipt images to extract raw textual content; in the second stage, a text LLM categorizes and structures the output into a machine-readable JSON format. We evaluate two VLM variants—a generic zero-shot model (Qwen2.5-VL 7B) and a domain-fine-tuned model (Qwen3-VL 4B trained on CORD-v2)—each paired with three text LLMs from distinct model families (Qwen2.5 14B-Instruct, Gemma3 4B, and Llama3.1 8B), resulting in six pipeline configurations evaluated on an NVIDIA RTX 4070 Ti GPU. Using the CORD-v2 benchmark dataset of Indonesian receipt images, we measure inference speed (tokens per second, time to first token, total latency), resource utilization (VRAM, RAM), and extraction accuracy (precision, recall, F1-score). Our results provide empirical evidence of the speed-accuracy trade-off across pipeline configurations and offer practical deployment guidelines for local LLM-based document processing on consumer hardware.
 
 **Keywords:** *vision-language model, receipt extraction, local inference, commodity hardware, quantized LLM, CORD-v2, document understanding*
 
@@ -49,13 +49,13 @@ Document understanding—the automated extraction of structured information from
 
 Despite these advances, a critical gap remains in the literature. While several studies have benchmarked LLM inference performance on edge devices and commodity hardware [6][7], and others have evaluated VLMs for document understanding tasks [8], few have investigated the combined performance characteristics of *multi-model pipelines* where a VLM and a text LLM operate in sequence on consumer-grade hardware. This is particularly relevant for financial document processing, where data sensitivity necessitates local inference without cloud API dependencies, and where both extraction accuracy and processing speed are critical for practical deployment [9].
 
-In this paper, we address this gap by evaluating a two-stage VLM-LLM pipeline for automated receipt information extraction on a single NVIDIA RTX 4070 Ti GPU. Our pipeline employs a vision-language model in the first stage to extract raw textual content from receipt images, followed by a text language model in the second stage that categorizes and structures the extracted data into a standardized JSON format. We compare two VLM variants—a generic zero-shot model and a domain-fine-tuned model trained on receipt data—paired with three text LLMs from different model families. All models are served locally using quantized GGUF formats via Ollama, without any cloud API involvement.
+In this paper, we address this gap by evaluating a two-stage VLM-LLM pipeline for automated receipt information extraction on a single NVIDIA RTX 4070 Ti GPU. Our pipeline employs a vision-language model in the first stage to extract raw textual content from receipt images, followed by a text language model in the second stage that categorizes and structures the extracted data into a standardized JSON format. We compare two VLM variants—a generic model and a domain-fine-tuned model trained on receipt data—paired with two text LLMs from different model families. All models are served locally using quantized formats via the vLLM inference engine [10], without any cloud API involvement.
 
 Our contributions are threefold:
 
-1. We provide empirical measurements of inference speed (Vision TTFT, total latency) for **six VLM-LLM pipeline configurations** across three distinct LLM families on a single consumer GPU.
-2. We quantify the accuracy trade-off between a generic zero-shot VLM and a domain-fine-tuned VLM for receipt extraction using the CORD-v2 benchmark dataset [11], reporting precision, recall, and F1-scores.
-3. We identify the Pareto-optimal pipeline configuration (`Qwen3-VL 4B FT` + `Gemma 4B`) that satisfies both high accuracy (F1 = 0.9256) and real-time execution (< 2.5 seconds per receipt) thresholds without GPU memory swapping.
+1. We provide empirical measurements of inference speed (TPS, TTFT, total latency) and resource utilization (VRAM, RAM) for **six VLM-LLM pipeline configurations** across three distinct LLM families on a consumer GPU.
+2. We quantify the accuracy trade-off between a generic zero-shot VLM and a domain-fine-tuned VLM for receipt extraction using the CORD-v2 benchmark dataset [11], reporting precision, recall, and F1-scores per field.
+3. We offer practical deployment guidelines identifying the minimum pipeline configuration that satisfies both accuracy (F1 ≥ 0.85) and latency (< 10 seconds per receipt) thresholds for real-world local deployment.
 
 *(Halaman 1 berakhir di sekitar sini — dilanjutkan dengan Section II. Related Work di halaman 2)*
 
@@ -85,29 +85,32 @@ Berikut adalah **referensi yang sudah dikumpulkan dan diverifikasi**, dikelompok
 
 | # | Referensi | Venue | Fungsi |
 |---|-----------|-------|--------|
-| [12] | A. Gemma Team, "Gemma 3 Technical Report," *arXiv:2503.19786*, 2025. | arXiv 2025 | Rujukan model Gemma 4B yang dipakai |
+| [12] | A. Gemma Team, "Gemma 3 Technical Report," *arXiv:2503.19786*, 2025. | arXiv 2025 | Rujukan model Gemma3 4B yang dipakai |
 | [13] | AI Meta, "The Llama 3 Herd of Models," *arXiv:2407.21783*, 2024. | arXiv 2024 | Rujukan model Llama3.1:8B yang dipakai |
 | [14] | T. Dettmers et al., "QLoRA: Efficient Finetuning of Quantized LLMs," *NeurIPS*, vol. 36, pp. 10088–10115, 2023. | NeurIPS 2023 | Konteks sejarah kuantisasi model (related work) |
 | [15] | Z. Frantar et al., "GPTQ: Accurate Post-Training Quantization for Generative Pre-Trained Transformers," *ICLR*, 2023. | ICLR 2023 | Teknik kuantisasi 4-bit alternatif (related work) |
 | [16] | J. Liu et al., "OmniDocBench: Benchmarking Diverse PDF Document Parsing with Comprehensive Annotations," *CVPR*, 2025. | CVPR 2025 | Benchmark document parsing skala besar |
-| [17] | Qwen Team, "Qwen2.5 Technical Report," *arXiv:2412.15115*, 2024. | arXiv 2024 | Rujukan model Qwen2.5 14B yang dipakai |
+| [17] | Qwen Team, "Qwen2.5 Technical Report," *arXiv:2412.15115*, 2024. | arXiv 2024 | Rujukan model Qwen2.5 14B-Instruct yang dipakai |
 
 ---
 
-## Catatan Penulisan & Hasil Eksperimen Resmi
+## Catatan Penulisan untuk Raffi
 
 > [!IMPORTANT]
-> **Hasil Eksperimen Resmi (NVIDIA RTX 4070 Ti 12GB - CORD-v2 Dataset):**
-> 
-> | # | Pipeline | F1-Score | Precision | Recall | Vision TTFT | Total Latency |
-> |---|----------|----------|-----------|--------|-------------|---------------|
-> | P1 | `Qwen2.5-VL 7B` + `Qwen2.5 14B` | 0.9106 | 0.8402 | 0.9939 | 0.83s | 15.21s |
-> | P2 | `Qwen2.5-VL 7B` + `Gemma 4B` | 0.8889 | 0.8000 | 1.0000 | 0.23s | 3.83s |
-> | P3 | `Qwen2.5-VL 7B` + `Llama3.1 8B` | 0.6598 | 0.4923 | 1.0000 | 0.85s | 13.90s |
-> | P4 | `Qwen3-VL 4B FT` + `Qwen2.5 14B` | 0.8920 | 0.8051 | 1.0000 | 0.49s | 12.77s |
-> | **P5** | **`Qwen3-VL 4B FT` + `Gemma 4B`** | **0.9256** | **0.8615** | **1.0000** | **0.13s** | **2.46s** |
-> | P6 | `Qwen3-VL 4B FT` + `Llama3.1 8B` | 0.6598 | 0.4948 | 0.9897 | 2.28s | 4.88s |
+> **Struktur lengkap paper IEEE conference (6-8 halaman) biasanya:**
+> 1. ✅ Abstract + Keywords (sudah diupdate — v2)
+> 2. ✅ I. Introduction (sudah draft — v2)
+> 3. ⬜ II. Related Work (VLM for doc understanding, LLM benchmarking, receipt extraction)
+> 4. ⬜ III. Methodology (pipeline architecture, 6 konfigurasi model, dataset CORD-v2, metrik)
+> 5. ⬜ IV. Results and Discussion (tabel TPS/TTFT/F1 per konfigurasi, analisis speed-accuracy trade-off)
+> 6. ⬜ V. Conclusion and Future Work
+> 7. ⬜ References
+
+> [!NOTE]
+> **Update konfigurasi model (v2):** 2 VLM × 3 LLM = **6 kombinasi pipeline**
+> - VLM: Qwen2.5-VL 7B (generic) vs Qwen3-VL 4B (fine-tuned CORD-v2)
+> - LLM: Qwen2.5:14B-Instruct | Gemma3:4B | Llama3.1:8B
+> - Kuantisasi: **GGUF** (via Ollama) atau **AWQ** (via vLLM) — **bukan NF4**
 
 > [!TIP]
-> **Key Finding for Section V (Discussion):** 
-> Pipeline P5 (`Qwen3-VL 4B FT` + `Gemma 4B`) mendominasi di kedua dimensi (Akurasi & Kecepatan) karena memori gabungannya muat di VRAM 12GB tanpa memicu GPU VRAM Swapping dari RAM/SSD, menghasilkan latensi 2.46s dengan F1 = 92.56%.
+> **Tips dari dosen kamu:** Paper ICAITech bisa levelnya di bawah skripsi — jadi tidak perlu over-engineering bagian Related Work. Cukup 1-1.5 halaman, fokus pada gap yang kamu isi.

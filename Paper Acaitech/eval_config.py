@@ -17,9 +17,9 @@ VLM_MODELS = [
 # ── Model Teks (Tahap 2: Strukturisasi & Kategorisasi) ──────
 # 3 keluarga model berbeda untuk diversitas analisis
 TEXT_MODELS = [
-    "qwen2.5:14b",            # T1: Qwen family (Alibaba)
-    "gemma4:e4b",             # T2: Gemma family (Google)
-    "llama3.1:8b",            # T3: Llama family (Meta)
+    "qwen2.5:14b",   # T1: Qwen family (Alibaba) — paling pintar
+    "gemma4:e4b",              # T2: Gemma family (Google) — ringan & cepat
+    "llama3.1:8b",            # T3: Llama family (Meta) — variasi ketiga
 ]
 
 # ── Hasil: 2 × 3 = 6 pipeline configurations ────────────────
