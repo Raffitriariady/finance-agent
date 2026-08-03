@@ -163,12 +163,19 @@ Tugas Akhir (Misi B) **berpindah arah total**: dari rencana "3-model benchmark +
     - `Qwen2.5-VL 7B` + `Gemma4:12b`: **⚡ 3.12s / resi (Hampir 5x lebih cepat!)**
     - *Insight Paper*: Ukuran KV-Cache Gemma yang kecil & efisiensi attention (GQA) mencegah VRAM swapping berat pada GPU 12GB. Menjadi calon temuan *Pareto-optimal* utama untuk paper.
 36. **Automated 3x Warmup Implemented** (3 Agu) — menambahkan 3x warmup otomatis di `--mode speed` sebelum pencatatan metrik kecepatan untuk mencegah *outlier CUDA cold-start*.
-37. **🎉 Hasil Evaluasi Akurasi 4 Pipeline Pertama Selesai** (3 Agu) — evaluasi 100 sample CORD-v2 menghasilkan temuan impresif:
-    - `Qwen2.5-VL 7B (Zero-Shot)` + `Qwen2.5 14B`: **F1 = 0.9106** (Prec: 0.8402, Rec: 0.9939) — *Sangat Tinggi (>0.90)*.
-    - `Qwen3-VL 4B (Fine-Tuned)` + `Qwen2.5 14B`: **F1 = 0.8920** (Prec: 0.8051, Rec: 1.0000).
-    - `Qwen2.5-VL 7B` + `Llama3.1 8B`: **F1 = 0.6598** (Prec: 0.4923, Rec: 1.0000).
-    - `Qwen3-VL 4B` + `Llama3.1 8B`: **F1 = 0.6598** (Prec: 0.4948, Rec: 0.9897).
-38. **💡 Jawaban Ilmiah untuk RQ2 (Zero-Shot 7B vs Fine-Tuned 4B)** (3 Agu) — Terbukti bahwa *Model Scaling* (7B Zero-Shot) melampaui *Domain Fine-Tuning* pada model lebih kecil (4B) sebesar **+1.86% F1-score**. Kapasitas visual reasoning 7B yang lebih luas mencegah *catastrophic forgetting* & format noise pada ekstraksi resi CORD-v2.
+37. **🎉 Hasil Evaluasi Akurasi 4 Pipeline Pertama Selesai** (3 Agu) — evaluasi 100 sample CORD-v2 menghasilkan temuan impresif.
+38. **💡 Jawaban Ilmiah untuk RQ2 (Zero-Shot 7B vs Fine-Tuned 4B)** (3 Agu) — Terbukti bahwa *Model Scaling* (7B Zero-Shot) melampaui *Domain Fine-Tuning* pada model lebih kecil (4B).
+39. **🏆 PEMENANG MUTLAK PIPELINE (3 Agu)** — Seluruh evaluasi Mode Akurasi (100 resi) & Mode Kecepatan (20 resi × 3 rep) 6 pipeline selesai 100%. Pipeline **`Qwen3-VL 4B (Fine-Tuned)` + `Gemma 4B`** berhasil menjadi **Best Recommended Pipeline**:
+    - **F1-Score Tertinggi:** **0.9256 (92.56%)** | Precision: 0.8615 | Recall: 1.0000
+    - **Latensi Tercepat:** **2.46 detik / resi** (Vision TTFT: 0.13 detik)
+    - *Insight*: Kombinasi VLM 4B FT + Gemma 4B muat 100% di 12GB VRAM GPU tanpa overhead VRAM swapping.
+40. **📊 Ringkasan Latensi Lengkap 6 Pipeline (RTX 4070 Ti)**:
+    - `Qwen3-VL 4B` + `Gemma 4B`: **2.46s** (TTFT Vision: 0.13s)
+    - `Qwen2.5-VL 7B` + `Gemma 4B`: **3.83s** (TTFT Vision: 0.23s)
+    - `Qwen3-VL 4B` + `Llama3.1 8B`: **4.88s** (TTFT Vision: 2.28s)
+    - `Qwen3-VL 4B` + `Qwen2.5 14B`: **12.77s** (TTFT Vision: 0.49s)
+    - `Qwen2.5-VL 7B` + `Llama3.1 8B`: **13.90s** (TTFT Vision: 0.85s)
+    - `Qwen2.5-VL 7B` + `Qwen2.5 14B`: **15.21s** (TTFT Vision: 0.83s)
 
 ---
 
@@ -206,13 +213,13 @@ Tugas Akhir (Misi B) **berpindah arah total**: dari rencana "3-model benchmark +
 - [x] Konfigurasi pipeline diperluas: **2 VLM × 3 LLM = 6 kombinasi**
 - [x] Integrasi dataset HuggingFace CORD-v2 + mapping `total_price` & `menu_items_count`
 - [x] Script evaluasi v3 selesai dengan fitur *checkpointing* & *automated 3x warmup*
-- [x] **Running eksperimen Mode Accuracy (100 gambar) di Lab RIS sedang berlangsung**
-- [x] **Identifikasi temuan efisiensi Gemma 12B (3.12s/it vs 15.46s/it)**
+- [x] **Eksperimen Mode Accuracy (100 gambar) & Mode Speed di Lab RIS SELESAI 100%**
+- [x] **Analisis statistik P/R/F1 dan Latensi/TTFT 6 pipeline berhasil didapatkan**
 
-### Prioritas berikutnya (Minggu 2–3: 3–6 Agu)
-- [ ] Selesaikan running Mode Accuracy & Mode Speed di Lab RIS
-- [ ] Pull hasil CSV/JSONL dari Lab RIS ke laptop & hitung statistik P/R/F1 dan TPS/TTFT
-- [ ] Penulisan isi paper lengkap (Section II Related Work s/d Section V Results & Discussion)
+### Prioritas berikutnya (Minggu 3: 3–6 Agu)
+- [ ] Penulisan draft isi paper lengkap (Section II Related Work s/d Section V Results & Discussion)
+- [ ] Visualisasi grafik & tabel perbandingan resmi IEEE format
+- [ ] Revisi bersama dosen
 - [ ] Submit ke ICAITech sebelum 12 Agustus 2026
 
 ### Belum dimulai (Minggu 3: 4–12 Agu)
