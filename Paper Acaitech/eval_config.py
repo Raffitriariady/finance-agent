@@ -10,7 +10,7 @@ Kuantisasi: GGUF (via Ollama) — bukan NF4.
 
 # ── Model Vision (Tahap 1: Baca Gambar Resi) ────────────────
 VLM_MODELS = [
-    {"name": "qwen2.5vl:7b",                    "type": "generic"},    # V1: zero-shot generic
+    {"name": "qwen2.5vl",                    "type": "generic"},    # V1: zero-shot generic
     {"name": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",    "type": "finetuned"}, # V2: fine-tuned CORD-v2
 ]
 
@@ -18,7 +18,7 @@ VLM_MODELS = [
 # 3 keluarga model berbeda untuk diversitas analisis
 TEXT_MODELS = [
     "qwen2.5:14b",            # T1: Qwen family (Alibaba)
-    "gemma4:12b",             # T2: Gemma family (Google)
+    "gemma4:e4b",             # T2: Gemma family (Google)
     "llama3.1:8b",            # T3: Llama family (Meta)
 ]
 
