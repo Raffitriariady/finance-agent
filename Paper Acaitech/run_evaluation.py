@@ -140,6 +140,18 @@ def run_speed_mode():
         for text_model in TEXT_MODELS:
             print(f"\n▶ Pipeline: {vlm_name} + {text_model}")
             
+            # --- WARMUP RUN (3x per kombinasi model sesuai instruksi dosen) ---
+            print("  🔥 [WARMUP] Melakukan 3x warmup run untuk alokasi CUDA context & VRAM cache...")
+            try:
+                warmup_img = ds_subset[0]['image']
+                for w_idx in range(3):
+                    w_vlm = extract_with_vlm(warmup_img, vlm_name, 0.1)
+                    w_raw = w_vlm.get('response', '')
+                    structure_with_llm(w_raw, text_model, 0.1)
+                print("  ✅ [WARMUP COMPLETE] GPU & VRAM siap untuk pengukuran kecepatan.")
+            except Exception as e:
+                print(f"  ⚠️ [WARMUP WARNING] Warmup gagal/di-skip: {e}")
+            
             for local_idx, item in enumerate(tqdm(ds_subset, desc="Progress Kecepatan")):
                 global_idx = subset_indices[local_idx]
                 img = item['image']

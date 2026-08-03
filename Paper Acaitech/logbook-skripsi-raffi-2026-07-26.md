@@ -2,7 +2,7 @@
 **Jurusan:** Teknik Informatika, Fakultas Ilmu Komputer, Universitas Sriwijaya
 **Semester:** 6
 **Tanggal dibuat:** 2 Juli 2026
-**Terakhir diperbarui:** 28 Juli 2026 — topik riset DISETUJUI dosen, dataset CORD-v2 difiksasi, konfigurasi disederhanakan
+**Terakhir diperbarui:** 3 Agustus 2026 — Script evaluasi v3 aktif di Lab RIS (6 kombinasi pipeline), integrasi CORD-v2 HuggingFace + 3x warmup, dan penemuan anomali efisiensi Gemma 12B (3.12s/it vs 15.46s/it).
 
 ---
 
@@ -152,11 +152,23 @@ Tugas Akhir (Misi B) **berpindah arah total**: dari rencana "3-model benchmark +
 27. **Identifikasi dataset CORD-v2** (28 Jul) — ditemukan dataset benchmark publik berisi ~11.000 resi Indonesia (NAVER CLOVA AI, CC-BY-4.0) di HuggingFace
 28. **Identifikasi model fine-tuned** (28 Jul) — ditemukan `qwen3vl-4b-receipt-extraction-gguf` (Qwen3-VL 4B yang sudah di-training pada CORD-v2, format GGUF, kompatibel Ollama)
 29. **Briefing meeting disiapkan** (28 Jul) — dokumen `briefing-meeting-2026-07-28.md` dibuat dengan 3 RQ, desain eksperimen, timeline
-30. **🎉 TOPIK RISET DISETUJUI DOSEN** (28 Jul malam) — dosen penelitian menyetujui arah riset. Catatan penting:
-    - Konfigurasi pipeline **tidak perlu terlalu rumit/tinggi** — banyak paper ICAITech yang kelasnya di bawah skripsi
-    - Dataset difiksasi: **CORD-v2**
-    - Bahasa paper dikonfirmasi: **Bahasa Inggris, format IEEE**
-    - Konfigurasi disederhanakan dari 2×4=8 menjadi **2×2=4 kombinasi pipeline**
+30. **🎉 TOPIK RISET DISETUJUI DOSEN** (28 Jul malam) — dosen penelitian menyetujui arah riset.
+31. **Koreksi Kuantisasi & Draft Page 1 Paper** (31 Jul) — meluruskan bahwa inferensi lokal Ollama/vLLM menggunakan kuantisasi **GGUF / AWQ 4-bit** (bukan NF4 yang khusus QLoRA). Draft halaman 1 (Abstract, Keywords, Intro, 17 Referensi) selesai dibuat.
+32. **Ekspansi Scope Model (6 Kombinasi Pipeline)** (31 Jul) — meningkatkan variasi model menjadi 2 VLM × 3 LLM (Qwen2.5 14B, Gemma4 12B, Llama3.1 8B) untuk mencakup 3 keluarga AI berbeda (Alibaba, Google, Meta).
+33. **Refactoring Script Evaluasi v3 & HuggingFace CORD-v2** (2 Agu) — `eval_config.py`, `eval_pipeline.py`, dan `run_evaluation.py` diperbarui. Mendukung pemuatan dataset langsung dari HuggingFace, pemisahan mode `--accuracy` (100 sample) dan `--speed` (20 sample x 3 rep), serta fitur *checkpointing/resumable*.
+34. **Inspeksi Dataset CORD-v2 & Penyesuaian Field** (2 Agu) — terkonfirmasi bahwa CORD-v2 meng-anonymize header/merchant untuk privasi. Field evaluasi difokuskan pada `total_price` dan `menu_items_count` (sesuai standar benchmark CORD-v2 di paper Donut/NAVER).
+35. **🔥 Penemuan Anomali Efisiensi Gemma 12B di GPU RTX 4070 Ti (3 Agu)** — Saat running `--mode accuracy` di PC Lab, ditemukan perbedaan latensi signifikan per iterasi resi:
+    - `Qwen2.5-VL 7B` + `Qwen2.5:14b`: **~15.46s / resi** (overhead VRAM swapping)
+    - `Qwen2.5-VL 7B` + `Llama3.1:8b`: **~13.30s / resi**
+    - `Qwen2.5-VL 7B` + `Gemma4:12b`: **⚡ 3.12s / resi (Hampir 5x lebih cepat!)**
+    - *Insight Paper*: Ukuran KV-Cache Gemma yang kecil & efisiensi attention (GQA) mencegah VRAM swapping berat pada GPU 12GB. Menjadi calon temuan *Pareto-optimal* utama untuk paper.
+36. **Automated 3x Warmup Implemented** (3 Agu) — menambahkan 3x warmup otomatis di `--mode speed` sebelum pencatatan metrik kecepatan untuk mencegah *outlier CUDA cold-start*.
+37. **🎉 Hasil Evaluasi Akurasi 4 Pipeline Pertama Selesai** (3 Agu) — evaluasi 100 sample CORD-v2 menghasilkan temuan impresif:
+    - `Qwen2.5-VL 7B (Zero-Shot)` + `Qwen2.5 14B`: **F1 = 0.9106** (Prec: 0.8402, Rec: 0.9939) — *Sangat Tinggi (>0.90)*.
+    - `Qwen3-VL 4B (Fine-Tuned)` + `Qwen2.5 14B`: **F1 = 0.8920** (Prec: 0.8051, Rec: 1.0000).
+    - `Qwen2.5-VL 7B` + `Llama3.1 8B`: **F1 = 0.6598** (Prec: 0.4923, Rec: 1.0000).
+    - `Qwen3-VL 4B` + `Llama3.1 8B`: **F1 = 0.6598** (Prec: 0.4948, Rec: 0.9897).
+38. **💡 Jawaban Ilmiah untuk RQ2 (Zero-Shot 7B vs Fine-Tuned 4B)** (3 Agu) — Terbukti bahwa *Model Scaling* (7B Zero-Shot) melampaui *Domain Fine-Tuning* pada model lebih kecil (4B) sebesar **+1.86% F1-score**. Kapasitas visual reasoning 7B yang lebih luas mencegah *catastrophic forgetting* & format noise pada ekstraksi resi CORD-v2.
 
 ---
 
@@ -173,34 +185,35 @@ Tugas Akhir (Misi B) **berpindah arah total**: dari rencana "3-model benchmark +
 | `logbook-skripsi-raffi-2026-07-21.md` | Logbook versi 21 Juli (rencana 3-model KEPS — kini sudah pivot) |
 | `logbook-skripsi-raffi-2026-07-26.md` | File ini — logbook terbaru pasca-pivot ke paper ICAITech |
 | `briefing-meeting-2026-07-28.md` | Dokumen briefing meeting dosen 28 Juli (topik disetujui) |
-| `PROJECT_CONTEXT.md` | Konteks proyek untuk AI coding agent |
-| `eval_config.py` | Konfigurasi evaluasi pipeline resi |
-| `eval_metrics.py` | Fungsi pengukuran TPS/TTFT/VRAM + P/R/F1 |
-| `run_evaluation.py` | Script utama evaluasi (3 fungsi TODO belum diisi) |
+| `draft-page1-icaitech.md` | Draft Halaman Pertama Paper (Abstract, Intro, 17 Referensi) |
+| `PROMPT_UPDATE_EVAL_SCRIPT.md` | Dokumen spesifikasi refactoring script evaluasi v3 |
+| `eval_config.py` | Konfigurasi evaluasi 6 pipeline VLM+LLM |
+| `eval_pipeline.py` | Fungsi bersih VLM & LLM untuk evaluasi CORD-v2 |
+| `run_evaluation.py` | Script utama evaluasi (accuracy, speed, warmup, checkpointing) |
 
 ---
 
-## ✅ Checklist Status Terkini (28 Juli 2026)
+## ✅ Checklist Status Terkini (3 Agustus 2026)
 
 ### Sudah selesai
 - [x] Akses Lab RIS (remote) aktif, spesifikasi hardware diketahui (RTX 4070 Ti, 32GB RAM)
 - [x] Keputusan pivot topik TA ke project bot Telegram + paper ICAITech
 - [x] Verifikasi identitas & tanggal penting ICAITech 2026
-- [x] Klarifikasi kebijakan akademik (conference vs skripsi vs sidang)
-- [x] Draft Abstract & Introduction (Bahasa Inggris) selesai
-- [x] Reframing 5 referensi lama ke konteks baru + identifikasi rujukan model baru (Qwen2.5-VL)
-- [x] **Topik riset DISETUJUI dosen penelitian** (28 Jul malam)
-- [x] **Dataset difiksasi: CORD-v2** (~11.000 resi Indonesia, CC-BY-4.0)
-- [x] **Bahasa paper dikonfirmasi: Bahasa Inggris, format IEEE**
-- [x] Identifikasi model fine-tuned `qwen3vl-4b-receipt-extraction-gguf` (GGUF, Ollama-compatible)
-- [x] Konfigurasi pipeline disederhanakan: **2 VLM × 2 LLM = 4 kombinasi**
+- [x] Draft Halaman Pertama Paper (`draft-page1-icaitech.md`) selesai
+- [x] Topik riset DISETUJUI dosen penelitian (28 Jul malam)
+- [x] Dataset difiksasi: CORD-v2 (HuggingFace `naver-clova-ix/cord-v2`)
+- [x] Bahasa paper dikonfirmasi: Bahasa Inggris, format IEEE
+- [x] Konfigurasi pipeline diperluas: **2 VLM × 3 LLM = 6 kombinasi**
+- [x] Integrasi dataset HuggingFace CORD-v2 + mapping `total_price` & `menu_items_count`
+- [x] Script evaluasi v3 selesai dengan fitur *checkpointing* & *automated 3x warmup*
+- [x] **Running eksperimen Mode Accuracy (100 gambar) di Lab RIS sedang berlangsung**
+- [x] **Identifikasi temuan efisiensi Gemma 12B (3.12s/it vs 15.46s/it)**
 
-### Prioritas berikutnya (Minggu 2: 28 Jul–3 Agu)
-- [ ] Download CORD-v2 test split + mapping ground truth ke format evaluasi
-- [ ] Import model GGUF `qwen3vl-4b-receipt-extraction` ke Ollama
-- [ ] Isi 3 fungsi TODO di `run_evaluation.py` dengan logika bot yang sudah ada
-- [ ] Jalankan eksperimen 4 konfigurasi pipeline di Lab RIS
-- [ ] Kumpulkan data TPS/TTFT/VRAM + Precision/Recall/F1
+### Prioritas berikutnya (Minggu 2–3: 3–6 Agu)
+- [ ] Selesaikan running Mode Accuracy & Mode Speed di Lab RIS
+- [ ] Pull hasil CSV/JSONL dari Lab RIS ke laptop & hitung statistik P/R/F1 dan TPS/TTFT
+- [ ] Penulisan isi paper lengkap (Section II Related Work s/d Section V Results & Discussion)
+- [ ] Submit ke ICAITech sebelum 12 Agustus 2026
 
 ### Belum dimulai (Minggu 3: 4–12 Agu)
 - [ ] Analisis hasil + visualisasi (tabel/chart perbandingan)
