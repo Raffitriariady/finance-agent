@@ -34,19 +34,45 @@ def _image_to_bytes(pil_image) -> bytes:
 
 
 # ── TAHAP 1: EKSTRAKSI GAMBAR DENGAN VLM ────────────────────
+def _get_vlm_type(vlm_model_name: str) -> str:
+    """Dapatkan 'type' dari VLM berdasarkan nama model (lookup ke VLM_MODELS di config)."""
+    from eval_config import VLM_MODELS
+    for v in VLM_MODELS:
+        if v["name"] == vlm_model_name:
+            return v["type"]
+    return "generic"
+
 def extract_with_vlm(image, vlm_model_name: str, temperature: float = 0.0) -> dict:
     """
     Kirim gambar resi ke model VLM untuk diekstrak teks mentahnya.
+    
+    Prompt disesuaikan per tipe VLM:
+    - finetuned & base_ablation: menggunakan prompt resmi dari model card ratlinghitman/qwen3vl-4b
+      ("Extract the receipt from the image into a structured JSON. Your output should contain ONLY correct JSON!")
+      Ini memastikan fair comparison dan konsistensi dengan baseline field_f1=0.8737 yang dilaporkan.
+    - generic: menggunakan prompt deskriptif untuk raw text extraction (output belum JSON terstruktur,
+      masih perlu diproses Tahap 2).
+    
     Return berupa response dict asli dari Ollama (agar bisa diukur TPS/TTFT).
     """
     img_bytes = _image_to_bytes(image)
-    
-    prompt = (
-        "Extract all the text and information from this receipt image accurately. "
-        "Pay special attention to the names of the items purchased, the quantities, "
-        "the individual prices, the merchant name, the date, and the total/grand total amount."
-    )
-    
+    vlm_type = _get_vlm_type(vlm_model_name)
+
+    if vlm_type in ("finetuned", "base_ablation"):
+        # Prompt RESMI sesuai model card (§4.1 EVALUASI_KOREKSI_PAPER.md)
+        # Dipakai SAMA untuk finetuned dan base_ablation agar perbandingan murni efek training
+        prompt = (
+            "Extract the receipt from the image into a structured JSON. "
+            "Your output should contain ONLY correct JSON!"
+        )
+    else:
+        # Prompt deskriptif untuk VLM generik (output masih raw text, distrukturisasi di Tahap 2)
+        prompt = (
+            "Extract all the text and information from this receipt image accurately. "
+            "Pay special attention to the names of the items purchased, the quantities, "
+            "the individual prices, the merchant name, the date, and the total/grand total amount."
+        )
+
     response = ollama.generate(
         model=vlm_model_name,
         prompt=prompt,
