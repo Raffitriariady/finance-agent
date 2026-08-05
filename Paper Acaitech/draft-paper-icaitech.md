@@ -21,11 +21,16 @@ Document understanding—the automated extraction of structured information from
 
 Despite these advances, few studies have investigated the combined performance characteristics of *multi-model pipelines* where a VLM and text LLM operate sequentially on consumer-grade hardware. This is particularly relevant for financial document processing, where data sensitivity necessitates local inference and both accuracy and speed are critical [9].
 
-We address this gap by evaluating a two-stage VLM-LLM pipeline for receipt extraction on a single 12GB GPU. Our contributions are fourfold:
+This study aims to address the following research questions:
+- **RQ1:** To what extent does domain fine-tuning on CORD-v2 improve receipt extraction accuracy compared to an identical untuned base model on commodity hardware?
+- **RQ2:** Which VLM-LLM pipeline configuration achieves the optimal trade-off between extraction accuracy and inference speed on a VRAM-constrained 12GB consumer GPU?
+- **RQ3:** How does sequential model reload overhead affect end-to-end latency in multi-model pipelines under GPU VRAM constraints?
+
+We address these questions by evaluating a two-stage VLM-LLM pipeline for receipt extraction on a single 12GB GPU. Our contributions are fourfold:
 1. Empirical measurements of inference speed and accuracy for **nine VLM-LLM pipeline configurations** across three LLM families on a consumer GPU.
 2. Quantification of the accuracy trade-off between generic zero-shot and domain-fine-tuned VLMs using the CORD-v2 benchmark [11].
-3. A controlled **ablation study** using the untuned base model of identical architecture, isolating the quantitative effect of CORD-v2 fine-tuning.
-4. Identification of the Pareto-optimal pipeline achieving F1 = 0.9256 and < 2.5s latency without GPU memory reload overhead.
+3. A controlled **ablation study** using the untuned base model of identical architecture, isolating the quantitative effect of CORD-v2 fine-tuning (RQ1).
+4. Identification of the Pareto-optimal pipeline achieving F1 = 0.9256 and < 2.5s latency without GPU memory reload overhead (RQ2, RQ3).
 
 ---
 
@@ -51,9 +56,9 @@ The proposed system employs a two-stage sequential architecture where the role o
 2. **Stage 2 (Structuring & Validation):** The Stage 1 output is passed to the text LLM ($M_{text}$). For generic VLM outputs, Stage 2 performs full parsing of unstructured text into the target JSON schema. For fine-tuned/base VLM outputs that are already partially structured, Stage 2 serves as a validation and normalization layer, mapping the output to the evaluation schema:
    $$J_{out} = M_{text}(O_{stage1}) = \{\text{"total\_price": } S_{price}, \text{"menu\_items\_count": } N_{items}\}$$
 
-```
-  [Receipt Image] ──► [Stage 1: VLM] ──► (Raw Text / JSON) ──► [Stage 2: Text LLM] ──► [Validated JSON]
-```
+**[FIGURE 1 PLACEHOLDER — Pipeline Architecture Diagram]**
+*Fig. 1. Two-stage VLM-LLM pipeline architecture for automated receipt extraction. Stage 1 produces raw text (generic VLM) or structured JSON (fine-tuned/base VLM); Stage 2 validates and normalizes into the target schema.*
+*(Masukkan gambar pipeline diagram di sini — bisa pakai gambar dari presentasi yang sudah dibuat sebelumnya)*
 
 ### B. Pipeline Configurations
 We evaluate **nine pipeline configurations** formed by combining 3 VLM variants and 3 text LLM families. VLMs V2 and V3 share identical architecture and quantization, differing only in training data, enabling a controlled ablation:
@@ -144,6 +149,10 @@ Table II presents latency and throughput metrics from the 20-image speed benchma
 
 \* Warm VRAM residency from preceding P8 run.
 
+**[FIGURE 2 PLACEHOLDER — Pareto Scatter Plot: F1 vs Total Latency]**
+*Fig. 2. Pareto frontier of overall F1-score versus total latency (seconds) for all nine pipeline configurations. P5 (Qwen3-VL 4B FT + Gemma4 E4B) occupies the Pareto-optimal position with the highest F1 at the lowest latency among high-accuracy pipelines.*
+*(Buat scatter plot: sumbu X = Total Latency (s), sumbu Y = Overall F1, label setiap titik P1-P9, highlight P5 sebagai Pareto-optimal)*
+
 ---
 
 ## V. DISCUSSION
@@ -170,6 +179,10 @@ Pipelines P7–P9 employ the same base architecture and quantization as P4–P6,
 - With Gemma4 E4B: 0.8636 (FT) vs **0.9189** (Base) → **−5.53 pp**
 
 The base model (P8) achieves the highest `menu_items_count` F1 of **0.9189** across all nine pipelines, indicating that CORD-v2 fine-tuning strongly specializes the VLM toward financial total extraction at the cost of item count generalization. This precision-recall trade-off is likely driven by the CORD-v2 training distribution, where total price annotations are more consistently structured than variable-length menu arrays.
+
+**[FIGURE 3 PLACEHOLDER — Ablation Delta Bar Chart]**
+*Fig. 3. Per-field F1 delta between fine-tuned and base VLM (same architecture), grouped by Stage 2 LLM. Positive bars indicate fine-tuning improvement; negative bars indicate regression.*
+*(Buat grouped bar chart: 3 kelompok (Qwen2.5 14B, Gemma4 E4B, Llama3.1 8B), 2 bar per kelompok (total_price delta, menu_items_count delta), warna hijau untuk positif, merah untuk negatif)*
 
 ### D. Justification for the Two-Stage Architecture
 A natural question arises: *if the fine-tuned VLM already outputs structured JSON in a single stage (achieving field_f1 = 0.8737 as reported in its model card), why is a second stage needed?* Our results provide three justifications:
