@@ -14,7 +14,7 @@ Update v4 (5 Agustus 2026): Ablation study ditambahkan.
 VLM_MODELS = [
     {"name": "qwen2.5vl",                                                    "type": "generic"},       # V1: Qwen2.5-VL 7B — zero-shot generic
     {"name": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",      "type": "finetuned"},     # V2: Qwen3-VL 4B — fine-tuned CORD-v2
-    {"name": "qwen3-vl:4b-base",                                             "type": "base_ablation"}, # V3: Qwen3-VL 4B BASE (ablation baseline — belum di-fine-tune)
+    {"name": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",               "type": "base_ablation"}, # V3: Qwen3-VL 4B BASE (ablation — sama arsitektur dengan V2, belum fine-tuned)
 ]
 
 # ── Model Teks (Tahap 2: Strukturisasi & Kategorisasi) ──────
