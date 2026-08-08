@@ -19,6 +19,9 @@ import time
 import argparse
 from datetime import datetime
 
+from datasets import load_dataset
+from tqdm import tqdm
+
 from eval_config import (
     VLM_MODELS, TEXT_MODELS, HF_DATASET_NAME, HF_DATASET_SPLIT, HF_CACHE_DIR,
     ACCURACY_SAMPLE_SIZE, RESULTS_DIR
