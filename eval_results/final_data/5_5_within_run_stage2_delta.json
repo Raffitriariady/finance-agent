@@ -1,0 +1,29 @@
+[
+  {
+    "vlm": "qwen2.5vl",
+    "single_stage_F1": 0.0,
+    "two_stage_F1_Qwen14B": 0.9076,
+    "two_stage_F1_Gemma4": 0.8889,
+    "two_stage_F1_Llama8B": 0.6644,
+    "best_two_stage_F1": 0.9076,
+    "delta_best": 0.9076
+  },
+  {
+    "vlm": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+    "single_stage_F1": 0.9737,
+    "two_stage_F1_Qwen14B": 0.9373,
+    "two_stage_F1_Gemma4": 0.9737,
+    "two_stage_F1_Llama8B": 0.758,
+    "best_two_stage_F1": 0.9737,
+    "delta_best": 0.0
+  },
+  {
+    "vlm": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+    "single_stage_F1": 0.8889,
+    "two_stage_F1_Qwen14B": 0.8793,
+    "two_stage_F1_Gemma4": 0.9076,
+    "two_stage_F1_Llama8B": 0.7419,
+    "best_two_stage_F1": 0.9076,
+    "delta_best": 0.0187
+  }
+]
