@@ -92,8 +92,7 @@ def run_vlm_only_accuracy():
                 duration_s = round(time.time() - t0, 3)
                 
                 # Parse JSON langsung dari output VLM
-                parsed_json = parse_json_from_text(raw_text)
-                pred_mapped = map_model_output(parsed_json)
+                pred_mapped = parse_any_vlm_output(raw_text)
                 
                 record = {
                     'image_idx': idx,
@@ -118,6 +117,59 @@ def run_vlm_only_accuracy():
             completed.add((idx, vlm_name))
 
 
+def find_total_price_recursive(obj):
+    """Mencari nilai total/total_price/grand_total di berbagai level JSON."""
+    if isinstance(obj, dict):
+        for key in ["total_price", "grand_total", "total_amount", "total", "totals", "total_sales"]:
+            if key in obj:
+                val = obj[key]
+                if isinstance(val, (str, int, float)):
+                    return str(val)
+                elif isinstance(val, list) and len(val) > 0:
+                    return str(val[0])
+                elif isinstance(val, dict):
+                    res = find_total_price_recursive(val)
+                    if res: return res
+        for k, v in obj.items():
+            if isinstance(v, dict):
+                res = find_total_price_recursive(v)
+                if res: return res
+    return ""
+
+
+def find_menu_count_recursive(obj):
+    """Mencari jumlah item menu dari key 'menu' atau 'items'."""
+    if isinstance(obj, dict):
+        for key in ["menu", "items", "item"]:
+            if key in obj:
+                val = obj[key]
+                if isinstance(val, list):
+                    return len(val)
+                elif isinstance(val, dict):
+                    return 1
+        if "total_items" in obj and str(obj["total_items"]).isdigit():
+            return int(obj["total_items"])
+        for k, v in obj.items():
+            if isinstance(v, dict):
+                res = find_menu_count_recursive(v)
+                if res > 0: return res
+    return 0
+
+
+def parse_any_vlm_output(raw_text):
+    try:
+        start = raw_text.find('{')
+        end = raw_text.rfind('}') + 1
+        if start != -1 and end != -1:
+            j = json.loads(raw_text[start:end])
+            tp = find_total_price_recursive(j)
+            mc = find_menu_count_recursive(j)
+            return {'total_price': str(tp).strip(), 'menu_items_count': str(mc)}
+    except Exception:
+        pass
+    return {'total_price': '', 'menu_items_count': '0'}
+
+
 def print_vlm_only_report():
     print("\n" + "=" * 70)
     print("📊 HASIL EVALUASI SINGLE-STAGE (VLM-ONLY) vs TWO-STAGE PIPELINE")
@@ -130,23 +182,36 @@ def print_vlm_only_report():
     
     models = {}
     for row in progress:
-        if 'error' in row or not row.get('predicted'):
+        if 'error' in row:
             continue
         m_name = row['vlm_model']
         if m_name not in models:
             models[m_name] = {"total_price": [], "menu_items_count": [], "all": [], "times": []}
         
         gt = row['ground_truth']
-        pred = row['predicted']
+        # Gunakan parser cerdas
+        pred = parse_any_vlm_output(row.get('raw_vlm_output', ''))
         
-        for field in ['total_price', 'menu_items_count']:
-            item = {
-                "field": field,
-                "predicted": pred.get(field, ""),
-                "ground_truth": gt.get(field, "")
-            }
-            models[m_name][field].append(item)
-            models[m_name]["all"].append(item)
+        models[m_name]["total_price"].append({
+            "field": "total_price",
+            "predicted": pred.get("total_price", ""),
+            "ground_truth": gt.get("total_price", "")
+        })
+        models[m_name]["menu_items_count"].append({
+            "field": "menu_items_count",
+            "predicted": pred.get("menu_items_count", "0"),
+            "ground_truth": gt.get("menu_items_count", "0")
+        })
+        models[m_name]["all"].append({
+            "field": "total_price",
+            "predicted": pred.get("total_price", ""),
+            "ground_truth": gt.get("total_price", "")
+        })
+        models[m_name]["all"].append({
+            "field": "menu_items_count",
+            "predicted": pred.get("menu_items_count", "0"),
+            "ground_truth": gt.get("menu_items_count", "0")
+        })
         
         if 'duration_s' in row:
             models[m_name]["times"].append(row['duration_s'])
