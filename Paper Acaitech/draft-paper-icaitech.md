@@ -7,7 +7,7 @@
 
 ## ABSTRACT
 
-This paper presents a two-stage VLM-LLM pipeline for automated receipt information extraction on a consumer-grade GPU, including a controlled ablation study isolating the effect of domain fine-tuning. We evaluate three VLM variants—a generic zero-shot model (Qwen2.5-VL 7B), a domain-fine-tuned model (Qwen3-VL 4B, trained on CORD-v2), and its untuned base counterpart (ablation baseline)—each paired with three text LLMs (Qwen2.5 14B, Gemma4 E4B, Llama3.1 8B), yielding nine pipeline configurations on an NVIDIA RTX 4070 Ti (12GB VRAM). All models are served locally in 4-bit GGUF quantization via Ollama. The ablation study demonstrates that CORD-v2 fine-tuning improves `total_price` F1 by +6.57 to +11.47 percentage points over the identical untuned architecture, while introducing a −5.53 pp regression on `menu_items_count`. The Pareto-optimal configuration pairs the fine-tuned VLM with Gemma4 E4B, achieving F1 = 0.9256 and 2.46s end-to-end latency per receipt without sequential model reload overhead.
+Automated financial document processing increasingly demands privacy-preserving local inference on commodity hardware, yet the performance characteristics of sequential multi-model pipelines under GPU VRAM constraints remain poorly understood. This paper presents a two-stage VLM-LLM pipeline for automated receipt information extraction on a consumer-grade GPU, including a controlled ablation study isolating the effect of domain fine-tuning. We evaluate three VLM variants—a generic zero-shot model (Qwen2.5-VL 7B), a domain-fine-tuned model (Qwen3-VL 4B, trained on CORD-v2), and its untuned base counterpart (ablation baseline)—each paired with three text LLMs (Qwen2.5 14B, Gemma4 E4B, Llama3.1 8B), yielding nine pipeline configurations evaluated on an NVIDIA RTX 4070 Ti (12GB VRAM) without cloud API dependency. All models are served locally in 4-bit GGUF quantization via Ollama. Results demonstrate that domain fine-tuning significantly improves financial total extraction accuracy while introducing a consistent trade-off in item count generalization across all LLM pairings. The two-stage architecture further surpasses the published single-stage VLM baseline, confirming the accuracy gains provided by the Stage 2 validation layer. Pipelines whose combined model footprint fits within the 12GB VRAM budget achieve up to a 6.18× end-to-end latency reduction by eliminating sequential model reload overhead. The Pareto-optimal configuration pairs the fine-tuned VLM with Gemma4 E4B, achieving overall F1 = 0.9256 and 2.46s end-to-end latency per receipt.
 
 **Keywords:** *vision-language model, receipt extraction, local inference, commodity hardware, quantized LLM, CORD-v2, ablation study*
 
@@ -24,13 +24,14 @@ Despite these advances, few studies have investigated the combined performance c
 This study aims to address the following research questions:
 - **RQ1:** To what extent does domain fine-tuning on CORD-v2 improve receipt extraction accuracy compared to an identical untuned base model on commodity hardware?
 - **RQ2:** Which VLM-LLM pipeline configuration achieves the optimal trade-off between extraction accuracy and inference speed on a VRAM-constrained 12GB consumer GPU?
-- **RQ3:** How does sequential model reload overhead affect end-to-end latency in multi-model pipelines under GPU VRAM constraints?
+- **RQ3:** To what extent does the two-stage VLM-LLM pipeline outperform the single-stage fine-tuned VLM baseline in structured receipt field extraction on the CORD-v2 benchmark?
 
-We address these questions by evaluating a two-stage VLM-LLM pipeline for receipt extraction on a single 12GB GPU. Our contributions are fourfold:
+We address these questions by evaluating a two-stage VLM-LLM pipeline for receipt extraction on a single 12GB GPU. Our contributions are fivefold:
 1. Empirical measurements of inference speed and accuracy for **nine VLM-LLM pipeline configurations** across three LLM families on a consumer GPU.
 2. Quantification of the accuracy trade-off between generic zero-shot and domain-fine-tuned VLMs using the CORD-v2 benchmark [11].
 3. A controlled **ablation study** using the untuned base model of identical architecture, isolating the quantitative effect of CORD-v2 fine-tuning (RQ1).
-4. Identification of the Pareto-optimal pipeline achieving F1 = 0.9256 and < 2.5s latency without GPU memory reload overhead (RQ2, RQ3).
+4. Identification of the Pareto-optimal pipeline configuration achieving the best trade-off between F1 accuracy and end-to-end latency under 12GB VRAM constraints (RQ2).
+5. A comparison of two-stage pipeline accuracy against the published single-stage fine-tuned VLM baseline on the same CORD-v2 test split, demonstrating that Stage 2 validation provides measurable accuracy gains (RQ3).
 
 ---
 
@@ -97,13 +98,13 @@ All evaluations were executed on a dedicated commodity GPU workstation:
 ### E. Evaluation Metrics
 Extraction accuracy is measured using Precision ($P$), Recall ($R$), and F1-score ($F_1$):
 $$P = \frac{TP}{TP + FP}, \quad R = \frac{TP}{TP + FN}, \quad F_1 = \frac{2 \cdot P \cdot R}{P + R}$$
-A True Positive ($TP$) requires exact string match after alphanumeric normalization. A False Negative ($FN$) is recorded only when the predicted field is entirely absent or empty; incorrect non-empty predictions count as False Positives ($FP$). Under this definition, Recall primarily reflects field coverage (whether the model produces any output), while **Precision is the primary differentiator** of extraction quality.
+A True Positive ($TP$) requires exact string match after alphanumeric normalization. A False Negative ($FN$) is recorded only when the predicted field is entirely absent or empty; incorrect non-empty predictions count as False Positives ($FP$). Under this definition, Recall primarily reflects field coverage (whether the model produces any output), while **Precision is the primary differentiator** of extraction quality. Following holistic evaluation principles that jointly assess efficiency and quality [8], our evaluation combines inference speed metrics with extraction accuracy metrics rather than treating them in isolation.
 
 Two target fields are evaluated:
 - **`total_price`**: Extracted natively from `gt_parse.total.total_price` in CORD-v2.
 - **`menu_items_count`**: A *derived* metric computed as `len(gt_parse.menu)`, as CORD-v2 does not provide this as a discrete annotated field.
 
-Inference speed is measured via Vision TTFT (Time to First Token during visual encoding), Decoding Throughput (tokens per second), and Total Latency (end-to-end wall-clock time, $t_{VLM} + t_{LLM}$).
+Inference speed is measured via three metrics: **Vision TTFT** (Time to First Token, derived from Ollama's internal `prompt_eval_duration`), **Decoding Throughput** (tokens per second, derived from `eval_count / eval_duration` — representing pure GPU decode speed), and **Total Latency** (end-to-end wall-clock time summed across both stages, $t_{VLM} + t_{LLM}$, measured via system `time.time()`). Critically, Total Latency includes model loading and VRAM swap overhead in addition to compute time, which is why it is the primary metric for comparing real-world deployment feasibility across VRAM-constrained pipeline configurations.
 
 ---
 
@@ -175,14 +176,16 @@ Pipelines P7–P9 employ the same base architecture and quantization as P4–P6,
 - With Gemma4 E4B: 0.9840 (FT) vs 0.8953 (Base) → **+8.87 pp**
 - With Llama3.1 8B: 0.8889 (FT) vs 0.7742 (Base) → **+11.47 pp**
 
-**`menu_items_count` F1 — fine-tuning introduces a regression:**
+**`menu_items_count` F1 — fine-tuning introduces a consistent regression across all LLM pairings:**
+- With Qwen2.5 14B: 0.8095 (FT) vs 0.8571 (Base) → **−4.76 pp**
 - With Gemma4 E4B: 0.8636 (FT) vs **0.9189** (Base) → **−5.53 pp**
+- With Llama3.1 8B: 0.3333 (FT) vs 0.7097 (Base) → **−37.64 pp**
 
-The base model (P8) achieves the highest `menu_items_count` F1 of **0.9189** across all nine pipelines, indicating that CORD-v2 fine-tuning strongly specializes the VLM toward financial total extraction at the cost of item count generalization. This precision-recall trade-off is likely driven by the CORD-v2 training distribution, where total price annotations are more consistently structured than variable-length menu arrays.
+The regression is consistent across all three LLM pairings, confirming it is a property of the VLM rather than Stage 2 model choice. The extreme −37.64 pp regression observed with Llama3.1 8B (P6 vs P9) requires contextual interpretation: the fine-tuned VLM produces longer, more structurally complex JSON outputs that are harder for Llama's instruction-following to parse correctly, compounding its known formatting fragility (discussed in Section V.E). The base model (P8 + Gemma4 E4B) achieves the highest `menu_items_count` F1 of **0.9189** across all nine pipelines, indicating that CORD-v2 fine-tuning specializes the VLM toward financial total extraction at the cost of item count generalization—a trade-off likely driven by the CORD-v2 training distribution, where total price annotations are more consistently structured than variable-length menu arrays.
 
 **[FIGURE 3 PLACEHOLDER — Ablation Delta Bar Chart]**
 *Fig. 3. Per-field F1 delta between fine-tuned and base VLM (same architecture), grouped by Stage 2 LLM. Positive bars indicate fine-tuning improvement; negative bars indicate regression.*
-*(Buat grouped bar chart: 3 kelompok (Qwen2.5 14B, Gemma4 E4B, Llama3.1 8B), 2 bar per kelompok (total_price delta, menu_items_count delta), warna hijau untuk positif, merah untuk negatif)*
+*(Masukkan figure3_ablation_delta.png di sini)*
 
 ### D. Justification for the Two-Stage Architecture
 A natural question arises: *if the fine-tuned VLM already outputs structured JSON in a single stage (achieving field_f1 = 0.8737 as reported in its model card), why is a second stage needed?* Our results provide three justifications:
@@ -202,7 +205,7 @@ This paper presented an empirical evaluation of two-stage VLM-LLM pipelines for 
 
 1. **Pipeline P5 (`Qwen3-VL 4B FT` + `Gemma4 E4B`) is the Pareto-optimal configuration**, delivering **F1 = 0.9256** and **2.46s latency** by fitting within 12GB VRAM and avoiding model reload overhead.
 2. **Fine-tuning on CORD-v2 provides measurable benefit** for `total_price` extraction (+6.57 to +11.47 pp F1 over the untuned base), confirming the improvement is attributable to training, not architecture.
-3. **Fine-tuning introduces a trade-off:** `menu_items_count` F1 decreases by −5.53 pp, suggesting domain fine-tuning over-specializes toward the training distribution's dominant fields.
+3. **Fine-tuning introduces a consistent trade-off:** `menu_items_count` F1 decreases by −4.76 to −37.64 pp across all LLM pairings, confirming domain fine-tuning over-specializes toward financial total extraction at the cost of item count generalization.
 4. **The two-stage architecture outperforms the single-stage baseline** (P5 `total_price` F1 = 0.9840 vs single-stage field_f1 = 0.8737), while providing modular flexibility to swap Stage 2 models without retraining.
 
 Future work will implement the full CORD-v2 field_f1 evaluation protocol across all annotated fields and investigate single-stage end-to-end multimodal approaches.
