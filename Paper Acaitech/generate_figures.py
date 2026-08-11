@@ -37,15 +37,16 @@ total_delta  = [+6.00, +8.87, +17.02]  # total_price FT - Base (percentage point
 items_delta  = [+5.59, +4.48, -20.22]  # menu_items_count FT - Base (percentage points)
 
 
-# ─── FIGURE 2: Pareto Scatter Plot ────────────────────────────────────────────
+# ─── FIGURE 2: Pareto Scatter Plot (IEEE High-Legibility Edition) ──────────────
 
-fig2, ax2 = plt.subplots(figsize=(10, 6.5))
+# Gunakan rasio aspek lebar dan ringkas tanpa title atas
+fig2, ax2 = plt.subplots(figsize=(10, 5.8))
 
 cat_styles = {
-    "Generic VLM":            {"color": "#3498DB", "marker": "o", "label": "Generic Two-Stage (Qwen2.5-VL 7B)"},
-    "Fine-Tuned VLM":         {"color": "#2ECC71", "marker": "s", "label": "Fine-Tuned Two-Stage (Qwen3-VL 4B FT)"},
-    "Base Ablation VLM":      {"color": "#9B59B6", "marker": "^", "label": "Base Ablation Two-Stage (Qwen3-VL 4B)"},
-    "Single-Stage (VLM Only)":{"color": "#E67E22", "marker": "D", "label": "Single-Stage Baseline (VLM Only)"}
+    "Generic VLM":            {"color": "#1F77B4", "marker": "o", "label": "Generic Two-Stage (Qwen2.5-VL 7B)"},
+    "Fine-Tuned VLM":         {"color": "#27AE60", "marker": "s", "label": "Fine-Tuned Two-Stage (Qwen3-VL 4B FT)"},
+    "Base Ablation VLM":      {"color": "#8E44AD", "marker": "^", "label": "Base Ablation Two-Stage (Qwen3-VL 4B)"},
+    "Single-Stage (VLM Only)":{"color": "#D35400", "marker": "D", "label": "Single-Stage Base (VLM Only)"}
 }
 
 # 1. Plot Two-Stage Pipelines
@@ -55,27 +56,34 @@ for pid, d in pipelines.items():
 
     ax2.scatter(
         d["latency"], d["f1"],
-        color=("#27AE60" if is_p5 else style["color"]),
+        color=("#229954" if is_p5 else style["color"]),
         marker=("s" if is_p5 else style["marker"]),
-        s=(220 if is_p5 else 120),
+        s=(380 if is_p5 else 220),
         zorder=(6 if is_p5 else 4),
-        edgecolors="black" if is_p5 else "white",
-        linewidths=1.2 if is_p5 else 0.8,
+        edgecolors="black",
+        linewidths=(2.0 if is_p5 else 1.2),
     )
     
-    # Offsets label
+    # Offsets label posisi teks yang pas agar tidak bertabrakan
     offsets = {
-        "P1": (0.25, -0.015), "P2": (0.25, -0.015), "P3": (0.25, -0.015),
-        "P4": (0.25, -0.015), "P5": (0.25, -0.022), "P6": (0.25, -0.015),
-        "P7": (0.25, -0.015), "P8": (0.25, -0.015), "P9": (0.25, -0.015),
+        "P1": (0.35, -0.015),
+        "P2": (0.35, -0.018),
+        "P3": (0.35, 0.015),   # P3 di atas kanan
+        "P4": (0.35, -0.015),
+        "P5": (0.35, -0.024),
+        "P6": (0.35, -0.015),
+        "P7": (0.35, -0.015),
+        "P8": (0.35, 0.014),
+        "P9": (0.35, -0.024),
     }
-    dx, dy = offsets.get(pid, (0.25, 0.005))
+    dx, dy = offsets.get(pid, (0.35, 0.005))
     ax2.annotate(
         f"{pid} ({d['f1']:.4f})",
         xy=(d["latency"], d["f1"]),
         xytext=(d["latency"] + dx, d["f1"] + dy),
-        fontsize=8.5, fontweight=("bold" if is_p5 else "normal"),
-        color=("#1E8449" if is_p5 else "#2C3E50"),
+        fontsize=12, fontweight="bold",
+        color=("#196F3D" if is_p5 else "#1C2833"),
+        bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.90, edgecolor="#D5D8DC")
     )
 
 # 2. Plot Single-Stage Baselines
@@ -85,10 +93,10 @@ for sid, d in single_stage.items():
         d["latency"], d["f1"],
         color=("#E74C3C" if is_ss_ft else "#E67E22"),
         marker=("*" if is_ss_ft else "D"),
-        s=(450 if is_ss_ft else 140),
-        zorder=(7 if is_ss_ft else 5),
-        edgecolors="black" if is_ss_ft else "white",
-        linewidths=1.2,
+        s=(750 if is_ss_ft else 260),
+        zorder=(8 if is_ss_ft else 5),
+        edgecolors="black",
+        linewidths=1.8,
     )
     
     if is_ss_ft:
@@ -96,50 +104,59 @@ for sid, d in single_stage.items():
         ax2.annotate(
             label_text,
             xy=(d["latency"], d["f1"]),
-            xytext=(d["latency"] - 0.4, d["f1"] + 0.025),
-            fontsize=9, fontweight="bold",
-            color="#C0392B",
+            xytext=(d["latency"] - 0.45, d["f1"] + 0.023),
+            fontsize=13, fontweight="bold",
+            color="#922B21",
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="#FDEDEC", edgecolor="#E74C3C", linewidth=1.2)
         )
     else:
         label_text = f"{sid} ({d['f1']:.4f})"
         ax2.annotate(
             label_text,
             xy=(d["latency"], d["f1"]),
-            xytext=(d["latency"] - 1.2, d["f1"] - 0.025),
-            fontsize=8.5, fontweight="bold",
-            color="#B9770E",
+            xytext=(d["latency"] - 1.45, d["f1"] - 0.035),
+            fontsize=12, fontweight="bold",
+            color="#A04000",
+            bbox=dict(boxstyle="round,pad=0.2", facecolor="white", alpha=0.90, edgecolor="#D5D8DC")
         )
 
 # Visual highlight Pareto Frontier line: SS-FT (1.91s) -> P5 (2.46s)
-ax2.plot([1.91, 2.46], [0.9737, 0.9737], color="#E74C3C", linestyle=":", linewidth=2.0, alpha=0.8, zorder=3)
+ax2.plot([1.91, 2.46], [0.9737, 0.9737], color="#C0392B", linestyle="--", linewidth=2.8, alpha=0.9, zorder=3)
 
 # Latency Tiers Background Shading
-ax2.axvspan(0.0, 3.5, alpha=0.08, color="green", label="Tier 3: Co-residency (<3.5s)")
-ax2.axvspan(3.5, 6.0, alpha=0.08, color="orange", label="Tier 2: Context Switch (3.5–6s)")
-ax2.axvspan(6.0, 17.0, alpha=0.08, color="red", label="Tier 1: Full VRAM Reload (>6s)")
+ax2.axvspan(0.0, 3.5, alpha=0.10, color="green")
+ax2.axvspan(3.5, 6.0, alpha=0.10, color="orange")
+ax2.axvspan(6.0, 17.5, alpha=0.10, color="red")
 
-# Legend
-legend_handles = [
-    mpatches.Patch(color=v["color"], label=v["label"])
-    for v in cat_styles.values()
+# Teks keterangan Tier di background (Jelas dan besar)
+ax2.text(1.75, 0.62, "Tier 3\n(<3.5s)", fontsize=11.5, fontweight="bold", color="#196F3D", ha="center", alpha=0.75)
+ax2.text(4.75, 0.62, "Tier 2\n(3.5–6s)", fontsize=11.5, fontweight="bold", color="#B9770E", ha="center", alpha=0.75)
+ax2.text(11.0, 0.62, "Tier 1: Full VRAM Reload (>6s)", fontsize=12, fontweight="bold", color="#922B21", ha="center", alpha=0.75)
+
+# Legend (Diposisikan di tengah kanan / bawah tengah yang aman tanpa menutupi P3)
+legend_elements = [
+    plt.Line2D([0], [0], marker='*', color='w', label='★ SS-FT (Global Pareto Optimum)', markerfacecolor='#E74C3C', markeredgecolor='black', markersize=16),
+    plt.Line2D([0], [0], marker='s', color='w', label='P5: Best Two-Stage (FT + Gemma4)', markerfacecolor='#229954', markeredgecolor='black', markersize=12),
+    plt.Line2D([0], [0], marker='s', color='w', label='Fine-Tuned Two-Stage (P4, P6)', markerfacecolor='#27AE60', markeredgecolor='black', markersize=11),
+    plt.Line2D([0], [0], marker='^', color='w', label='Base Two-Stage (P7, P8, P9)', markerfacecolor='#8E44AD', markeredgecolor='black', markersize=11),
+    plt.Line2D([0], [0], marker='o', color='w', label='Generic Two-Stage (P1, P2, P3)', markerfacecolor='#1F77B4', markeredgecolor='black', markersize=11),
+    plt.Line2D([0], [0], marker='D', color='w', label='SS-Base Baseline', markerfacecolor='#E67E22', markeredgecolor='black', markersize=10),
 ]
-legend_handles.append(mpatches.Patch(color="#E74C3C", label="★ SS-FT — Global Pareto Optimum"))
-ax2.legend(handles=legend_handles, fontsize=8.5, loc="lower right", framealpha=0.92, edgecolor="#CCCCCC")
+ax2.legend(handles=legend_elements, fontsize=10.5, loc="center right", bbox_to_anchor=(0.98, 0.38), framealpha=0.95, edgecolor="#AAAAAA", borderpad=0.6)
 
-# Axes & Titles
-ax2.set_xlabel("Total Inference Latency per Document (seconds)", fontsize=11, fontweight="bold")
-ax2.set_ylabel("Overall Extraction F1-Score", fontsize=11, fontweight="bold")
-ax2.set_title("Pareto Frontier: Extraction Accuracy vs. End-to-End Latency\n"
-              "(Nine Two-Stage Pipelines & Single-Stage Baselines on RTX 4070 Ti 12GB)",
-              fontsize=11.5, fontweight="bold", pad=12)
-ax2.set_xlim(0.5, 16.5)
+# Axes & Titles (TANPA TITLE ATAS SESUAI PERMINTAAN DOSEN)
+ax2.set_xlabel("Total Inference Latency per Document (seconds)", fontsize=14, fontweight="bold", labelpad=8)
+ax2.set_ylabel("Overall Extraction F1-Score", fontsize=14, fontweight="bold", labelpad=8)
+ax2.set_xlim(0.5, 16.8)
 ax2.set_ylim(0.60, 1.03)
-ax2.grid(True, linestyle="--", alpha=0.35, color="#888888")
+ax2.tick_params(axis='both', which='major', labelsize=12)
+ax2.grid(True, linestyle="--", alpha=0.45, color="#888888")
 ax2.spines[["top", "right"]].set_visible(False)
+ax2.spines[["left", "bottom"]].set_linewidth(1.2)
 
 plt.tight_layout()
 fig2.savefig("Paper Acaitech/figure2_pareto.png", dpi=300, bbox_inches="tight")
-print("[OK] Berhasil generate: Paper Acaitech/figure2_pareto.png")
+print("[OK] Berhasil generate ulang Figure 2: Paper Acaitech/figure2_pareto.png")
 plt.close(fig2)
 
 
