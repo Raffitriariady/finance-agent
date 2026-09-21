@@ -1,0 +1,24 @@
+{
+  "model": "qwen2.5vl",
+  "prompt": "Extract the receipt from the image into a structured JSON. Your output should contain ONLY correct JSON!",
+  "n_samples": 100,
+  "valid_json_rate_pct": 100.0,
+  "overall_f1": 0.892,
+  "overall_ci95": [
+    0.8588,
+    0.9252
+  ],
+  "precision": 0.8351,
+  "recall": 0.9573,
+  "total_price_f1": 0.8889,
+  "total_price_ci95": [
+    0.8408,
+    0.9348
+  ],
+  "menu_items_count_f1": 0.895,
+  "menu_items_count_ci95": [
+    0.8506,
+    0.9363
+  ],
+  "avg_latency_s": 3.09
+}

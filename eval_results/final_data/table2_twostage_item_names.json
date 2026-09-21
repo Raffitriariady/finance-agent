@@ -1,0 +1,119 @@
+[
+  {
+    "pipeline_id": "P1",
+    "vlm_category": "generic",
+    "text_model": "qwen2.5:14b",
+    "overall_f1": 0.8964,
+    "ci95": [
+      0.8623,
+      0.927
+    ],
+    "total_price_f1": 0.9385,
+    "item_names_f1": 0.8543,
+    "menu_items_count_f1": 0.895
+  },
+  {
+    "pipeline_id": "P2",
+    "vlm_category": "generic",
+    "text_model": "gemma4:e4b",
+    "overall_f1": 0.8746,
+    "ci95": [
+      0.8379,
+      0.9103
+    ],
+    "total_price_f1": 0.8824,
+    "item_names_f1": 0.8668,
+    "menu_items_count_f1": 0.9071
+  },
+  {
+    "pipeline_id": "P3",
+    "vlm_category": "generic",
+    "text_model": "llama3.1:8b",
+    "overall_f1": 0.842,
+    "ci95": [
+      0.8004,
+      0.8835
+    ],
+    "total_price_f1": 0.8415,
+    "item_names_f1": 0.8425,
+    "menu_items_count_f1": 0.8764
+  },
+  {
+    "pipeline_id": "P4",
+    "vlm_category": "finetuned",
+    "text_model": "qwen2.5:14b",
+    "overall_f1": 0.9287,
+    "ci95": [
+      0.9054,
+      0.9505
+    ],
+    "total_price_f1": 0.9617,
+    "item_names_f1": 0.8956,
+    "menu_items_count_f1": 0.9189
+  },
+  {
+    "pipeline_id": "P5",
+    "vlm_category": "finetuned",
+    "text_model": "gemma4:e4b",
+    "overall_f1": 0.9519,
+    "ci95": [
+      0.9329,
+      0.9699
+    ],
+    "total_price_f1": 0.9894,
+    "item_names_f1": 0.9145,
+    "menu_items_count_f1": 0.9529
+  },
+  {
+    "pipeline_id": "P6",
+    "vlm_category": "finetuned",
+    "text_model": "llama3.1:8b",
+    "overall_f1": 0.935,
+    "ci95": [
+      0.9125,
+      0.9575
+    ],
+    "total_price_f1": 0.973,
+    "item_names_f1": 0.8971,
+    "menu_items_count_f1": 0.9362
+  },
+  {
+    "pipeline_id": "P7",
+    "vlm_category": "base_ablation",
+    "text_model": "qwen2.5:14b",
+    "overall_f1": 0.8902,
+    "ci95": [
+      0.8619,
+      0.9163
+    ],
+    "total_price_f1": 0.908,
+    "item_names_f1": 0.8723,
+    "menu_items_count_f1": 0.8827
+  },
+  {
+    "pipeline_id": "P8",
+    "vlm_category": "base_ablation",
+    "text_model": "gemma4:e4b",
+    "overall_f1": 0.8902,
+    "ci95": [
+      0.8595,
+      0.9176
+    ],
+    "total_price_f1": 0.8889,
+    "item_names_f1": 0.8915,
+    "menu_items_count_f1": 0.9189
+  },
+  {
+    "pipeline_id": "P9",
+    "vlm_category": "base_ablation",
+    "text_model": "llama3.1:8b",
+    "overall_f1": 0.8479,
+    "ci95": [
+      0.8089,
+      0.8825
+    ],
+    "total_price_f1": 0.8125,
+    "item_names_f1": 0.8834,
+    "menu_items_count_f1": 0.9011
+  }
+]
