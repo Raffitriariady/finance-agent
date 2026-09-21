@@ -53,7 +53,7 @@ We have expanded our latency and systems characterization substantially:
 **Response:**
 We have fully addressed both requests:
 1. **Mathematical Formulation of F1 (Section III.E):** We added formal mathematical definitions for True Positives (TP), False Positives (FP), False Negatives (FN), Precision, Recall, and F1-score, including the exact string normalization algorithm norm(·) and set-overlap F1 for item_names.
-2. **Reproducibility Table (Section III.F):** We added a dedicated section detailing hardware specifications, runtime versions, quantization levels, decoding parameters (`temperature = 0.0`, `num_ctx = 4096`), and verbatim prompt templates for Stage 1 and Stage 2.
+2. **Reproducibility Table (Section III.F, Table V):** We added a dedicated table detailing hardware specifications, runtime versions, quantization levels, decoding parameters (`temperature = 0.0`, `num_ctx = 4096`), and verbatim prompt templates for Stage 1 and Stage 2.
 
 ---
 
@@ -158,7 +158,7 @@ We thank the reviewer for confirming our analysis of the P9 artifact. We have re
 > *"The bibliography is somewhat sparse and lacks several recent references on multimodal LLMs (2024-2026). It falls well short of the recommended minimum of 25 references."*
 
 **Response:**
-We have significantly expanded our literature review to **25 verified references** (from 18 originally). New citations incorporate recent 2024-2026 foundational works: LayoutLMv3 [19], Visual Instruction Tuning (LLaVA) [20], DocVQA [21], OmniDocBench (CVPR 2025) [15], and bootstrap statistical methodology [23]. Additional references for OCR+LLM and edge inference pipelines will be added upon final camera-ready revision with literature the authors are currently consolidating.
+We have significantly expanded our literature review to **25 verified references** (from 18 originally). New citations incorporate recent 2024-2026 foundational works and baseline literature: LayoutLMv3 [19], Visual Instruction Tuning (LLaVA) [20], DocVQA [21], OmniDocBench (CVPR 2025) [15], Tesseract OCR [24], and bootstrap statistical methodology [23]. Additional references for OCR+LLM and edge inference pipelines will be added upon final camera-ready revision with literature the authors are currently consolidating.
 
 ---
 
@@ -166,7 +166,7 @@ We have significantly expanded our literature review to **25 verified references
 > *"The paper does not strictly follow the IEEE conference template formatting (margins, font styles, table structures)."*
 
 **Response:**
-We have audited the paper against the official IEEE two-column conference template specifications, ensuring that all section headings, Roman numeral table captions (TABLE I, TABLE II, TABLE III, TABLE IV), font hierarchies, and column margins strictly conform to IEEE formatting guidelines.
+We have audited the paper against the official IEEE two-column conference template specifications, ensuring that all section headings, Roman numeral table captions (TABLE I, TABLE II, TABLE III, TABLE IV, TABLE V), font hierarchies, and column margins strictly conform to IEEE formatting guidelines.
 
 ---
 

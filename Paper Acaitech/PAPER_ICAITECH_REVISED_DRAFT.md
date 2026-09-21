@@ -15,7 +15,7 @@ Automated receipt extraction for personal and enterprise finance increasingly de
 
 ## I. INTRODUCTION
 
-The rapid advancement of large language models (LLMs) has reshaped document intelligence and natural language processing tasks [1]. In parallel, post-training 4-bit quantization methods—including GGUF, AWQ [2], and GPTQ [14]—have dramatically reduced the memory footprint required to execute modern foundation models, enabling high-quality inference on consumer-grade GPUs without dependence on costly third-party cloud APIs. Concurrently, vision-language models (VLMs) such as Qwen2.5-VL [3] have integrated visual perception directly with linguistic decoders, allowing complex document images to be ingested end-to-end rather than serialized through detached optical character recognition (OCR) engines.
+The rapid advancement of large language models (LLMs) has reshaped document intelligence and natural language processing tasks [1], prompting widespread interest in rigorous LLM evaluation frameworks [8], [9]. In parallel, post-training 4-bit quantization methods—including GGUF, AWQ [2], and GPTQ [14]—have dramatically reduced the memory footprint required to execute modern foundation models, enabling high-quality inference on consumer-grade GPUs without dependence on costly third-party cloud APIs. Concurrently, vision-language models (VLMs) such as Qwen2.5-VL [3] have integrated visual perception directly with linguistic decoders, allowing complex document images to be ingested end-to-end rather than serialized through detached optical character recognition (OCR) engines.
 
 Automated financial document processing—specifically, structured information extraction from merchant receipts—stands to benefit substantially from this paradigm shift, but simultaneously exposes practical deployment bottlenecks. Financial records and receipts are inherently privacy-sensitive: routing proprietary business receipts or personal transaction images through remote APIs frequently violates organizational data-governance standards, privacy regulations, and user consent, making local, on-premise execution a mandatory requirement. However, local deployment introduces a distinct systems challenge under consumer hardware constraints. While a lightweight VLM and a text LLM may each comfortably reside within a 12GB GPU VRAM budget individually, their combined footprint frequently exceeds available physical memory. This forces the serving engine into sequential model eviction and reloading, incurring substantial latency overheads that overshadow raw token generation speed. Under a fixed hardware ceiling, the primary engineering question is not merely *which* models to select, but *whether* multi-model pipeline architectures provide sufficient accuracy benefits to justify their substantial memory and latency overheads relative to standalone vision models.
 
@@ -44,7 +44,7 @@ Document intelligence has evolved across three major technological generations. 
 
 The second generation removed this dependency via end-to-end OCR-free architectures such as Donut [5], which maps raw document images directly into structured text sequences using a visual encoder coupled with an autoregressive text decoder.
 
-The current third generation is defined by large general-purpose Vision-Language Models (VLMs), such as Qwen2.5-VL [3], which leverage web-scale multimodal pre-training to execute zero-shot document understanding across heterogeneous document layouts without task-specific tuning. However, standard document benchmarks typically evaluate these models in isolation, leaving uncharacterized whether an explicit downstream language model validator can compensate for quantized VLM perceptual imperfections.
+The current third generation is defined by large general-purpose Vision-Language Models (VLMs), such as Qwen2.5-VL [3] and visual instruction tuning architectures [20], which leverage web-scale multimodal pre-training to execute zero-shot document understanding across heterogeneous document layouts without task-specific tuning. However, standard document benchmarks typically evaluate these models in isolation, leaving uncharacterized whether an explicit downstream language model validator can compensate for quantized VLM perceptual imperfections.
 
 ### B. Local LLM Quantization and Inference on Commodity Hardware
 
@@ -52,13 +52,13 @@ Deploying modern foundation models locally is fundamentally bounded by GPU memor
 
 ### C. Receipt and Financial Document Information Extraction
 
-Receipt parsing introduces domain-specific visual degradation: non-standardized layouts, thermal fading, paper wrinkles, and severe font heterogeneity across vendors. The Consolidated Receipt Dataset (CORD-v2) [11] serves as an established benchmark for receipt understanding. Unlike standard document datasets, CORD-v2 focuses on itemized line entries and financial transaction totals. Standard CORD-v2 evaluation protocols compute field-level F1 across all annotated key-value pairs along with normalized Tree Edit Distance (nTED) [5], [11]. In this study, the two-stage evaluation covers three complementary fields: `total_price` (financial precision), `item_names` (lexical item text matching against `gt_parse.menu[*].nm`), and `menu_items_count` (structural line-item cardinality)—directly addressing the itemized content central to CORD-v2 annotations.
+Receipt parsing introduces domain-specific visual degradation: non-standardized layouts, thermal fading, paper wrinkles, and severe font heterogeneity across vendors. Unlike broad document and visual question answering benchmarks such as DocVQA [21] or comprehensive parsing suites like OmniDocBench [15], the Consolidated Receipt Dataset (CORD-v2) [11] serves as an established benchmark for receipt understanding. CORD-v2 focuses on itemized line entries and financial transaction totals. Standard CORD-v2 evaluation protocols compute field-level F1 across all annotated key-value pairs along with normalized Tree Edit Distance (nTED) [5], [11]. In this study, the two-stage evaluation covers three complementary fields: `total_price` (financial precision), `item_names` (lexical item text matching against `gt_parse.menu[*].nm`), and `menu_items_count` (structural line-item cardinality)—directly addressing the itemized content central to CORD-v2 annotations.
 
 Recent benchmarks, such as Berghaus et al. [17], evaluate multimodal LLMs on commercial invoices, finding that native image ingestion outperforms text-mediated pipelines; however, their evaluations evaluate closed-source models (e.g., GPT-4o, Gemini) via remote cloud APIs, disregarding on-device hardware constraints. Similarly, Perot et al. [18] introduce LMDX for document extraction, but rely on serialized OCR text rather than native visual token processing.
 
 ### D. Architectural Paradigms: Traditional OCR-Plus-LLM vs. Native VLM Pipelines
 
-A standard baseline in industrial receipt extraction couples a dedicated OCR engine (e.g., Tesseract, PaddleOCR) with an instruction-tuned text LLM [4], [18]. While conceptually modular, this architecture suffers from two structural weaknesses:
+A standard baseline in industrial receipt extraction couples a dedicated OCR engine (e.g., Tesseract [24], PaddleOCR) with an instruction-tuned text LLM [4], [18], following classical document classification and OCR pipelines [25]. While conceptually modular, this architecture suffers from two structural weaknesses:
 1. **Cascading Perceptual Errors:** If the OCR stage misreads blurred thermal digits (e.g., transcribing '8' as 'B' or omitting decimal points), the visual context is lost permanently. The downstream LLM is forced to perform error recovery without access to image evidence, frequently compounding mistakes.
 2. **Loss of 2D Geometric Context:** Converting 2D receipt layouts into 1D text streams destroys spatial alignment between item names on the left margin and corresponding numerical prices aligned on the right.
 
@@ -134,11 +134,13 @@ The normalization function $\text{norm}(\cdot)$ converts strings to lowercase, s
 
 *Analytical Behavior of Recall in Structured Extraction:* Because language models rarely emit empty fields when processing a receipt, False Negatives occur only when JSON syntax is completely corrupt or a field is explicitly omitted. Consequently, Recall reflects *schema coverage* rather than entity recall in the information-retrieval sense, saturating near 1.0 for all functional pipelines. F1 score variance is therefore driven predominantly by Precision. To confirm that model rankings are not an artifact of this convention, we also evaluated pipelines under standard Information Extraction (IE) F1—where incorrect predictions count symmetrically as both FP (spurious prediction) and FN (unretrieved true entity). Under standard IE formulation, the exact relative ranking across all nine pipelines remains 100% invariant ($P_5 > P_6 > P_4 > P_1 > P_8 = P_7 > P_2 > P_9 > P_3$).
 
-*Statistical Significance:* To verify that accuracy differences are statistically robust on $N = 100$ samples, we compute **95% bootstrap confidence intervals** ($B = 1000$ iterations with replacement), reporting empirical [2.5%, 97.5%] percentiles for all overall F1 scores.
+*Statistical Significance:* To verify that accuracy differences are statistically robust on $N = 100$ samples, we compute **95% bootstrap confidence intervals** ($B = 1000$ iterations with replacement) [23], reporting empirical [2.5%, 97.5%] percentiles for all overall F1 scores.
 
 ### F. Reproducibility Protocol and System Specifications
 
-To ensure exact reproducibility, Table III summarizes the complete hardware, software, decoding hyperparameters, and prompt templates utilized across all experimental evaluations.
+To ensure exact reproducibility, Table V summarizes the complete hardware, software, decoding hyperparameters, and prompt templates utilized across all experimental evaluations.
+
+**TABLE V: EXPERIMENTAL SYSTEM, DECODING HYPERPARAMETERS, AND PROMPT SPECIFICATIONS**
 
 | Parameter | Configuration Specification |
 |---|---|
@@ -247,6 +249,8 @@ Comparing single-stage against two-stage performance on identical Stage 1 output
 | Qwen3-VL 4B Base (Untuned) | 0.8889 | 0.8902 (P8) | **+0.13 pp (Marginal)** |
 | Qwen3-VL 4B FT (Fine-Tuned) | 0.9737 | 0.9519 (P5) | **-2.18 pp (Counterproductive)** |
 
+*Note: Single-stage baseline evaluates total_price and menu_items_count; on the same 2-field basis, P5 achieves F1 = 0.9712 (0.9894 and 0.9529). When single-stage FT is evaluated across all three fields including item_names (F1 = 0.9246), its macro F1 reaches 0.9574, consistently outperforming P5 (0.9519). Across both 2-field and 3-field evaluations, the domain-fine-tuned VLM deployed single-stage matches or exceeds all two-stage configurations while eliminating Stage 2 latency.*
+
 For generic VLMs that emit unstructured descriptive prose, Stage 2 is an absolute prerequisite (+89.64 pp). For untuned base VLMs with imperfect formatting, Stage 2 yields only marginal recovery (+0.13 pp), as the base model's native JSON is already well-structured. For domain-fine-tuned VLMs, Stage 2 is mildly counterproductive (-2.18 pp), adding latency and occasionally corrupting already-correct outputs. The two-stage architecture is therefore best understood as a **capability-coverage mechanism** rather than a universal accuracy enhancer.
 
 ### D. Prompt Sensitivity and Llama 3.1 Semantic Rehabilitation
@@ -328,6 +332,6 @@ Consequently, the globally Pareto-optimal configuration on commodity hardware is
 
 [23] B. Efron and R. J. Tibshirani, *An Introduction to the Bootstrap*, CRC press, 1994.
 
-[24] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, I. Sutskever, "Robust Speech Recognition via Large-Scale Weak Supervision," in *Proc. 40th International Conference on Machine Learning (ICML)*, 2023.
+[24] R. Smith, "An Overview of the Tesseract OCR Engine," in *Proc. 9th International Conference on Document Analysis and Recognition (ICDAR '07)*, 2007, pp. 629-633.
 
 [25] C. Tensmeyer and T. Martinez, "Analysis of Convolutional Neural Networks for Document Image Classification," in *14th IAPR International Conference on Document Analysis and Recognition (ICDAR)*, 2017, pp. 388-393.
