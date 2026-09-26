@@ -1,0 +1,272 @@
+[
+  {
+    "pipeline_id": "P1",
+    "single_stage_id": "SS_GENERIC",
+    "single_stage_overall_f1": 0.8253,
+    "two_stage_overall_f1": 0.8133,
+    "delta_stage2_minus_single": -0.012,
+    "delta_ci95": [
+      -0.0377,
+      0.0125
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": 0.06,
+      "item_names": -0.0242,
+      "menu_items_count": -0.0718
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        0.0169,
+        0.1082
+      ],
+      "item_names": [
+        -0.0462,
+        -0.0088
+      ],
+      "menu_items_count": [
+        -0.1244,
+        -0.0299
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P2",
+    "single_stage_id": "SS_GENERIC",
+    "single_stage_overall_f1": 0.8253,
+    "two_stage_overall_f1": 0.8214,
+    "delta_stage2_minus_single": -0.0039,
+    "delta_ci95": [
+      -0.0276,
+      0.0162
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": 0.0291,
+      "item_names": -0.0407,
+      "menu_items_count": 0.0
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.0034,
+        0.0652
+      ],
+      "item_names": [
+        -0.0937,
+        -0.0071
+      ],
+      "menu_items_count": [
+        -0.0368,
+        0.0363
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P3",
+    "single_stage_id": "SS_GENERIC",
+    "single_stage_overall_f1": 0.8253,
+    "two_stage_overall_f1": 0.7525,
+    "delta_stage2_minus_single": -0.0728,
+    "delta_ci95": [
+      -0.107,
+      -0.0398
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": -0.0681,
+      "item_names": -0.0441,
+      "menu_items_count": -0.1063
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.1343,
+        -0.0102
+      ],
+      "item_names": [
+        -0.0798,
+        -0.0136
+      ],
+      "menu_items_count": [
+        -0.1744,
+        -0.0444
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P4",
+    "single_stage_id": "SS_FINETUNED",
+    "single_stage_overall_f1": 0.9284,
+    "two_stage_overall_f1": 0.8279,
+    "delta_stage2_minus_single": -0.1004,
+    "delta_ci95": [
+      -0.135,
+      -0.066
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": -0.0142,
+      "item_names": -0.077,
+      "menu_items_count": -0.21
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.0463,
+        0.0165
+      ],
+      "item_names": [
+        -0.1112,
+        -0.0474
+      ],
+      "menu_items_count": [
+        -0.29,
+        -0.14
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P5",
+    "single_stage_id": "SS_FINETUNED",
+    "single_stage_overall_f1": 0.9284,
+    "two_stage_overall_f1": 0.8211,
+    "delta_stage2_minus_single": -0.1073,
+    "delta_ci95": [
+      -0.1596,
+      -0.0597
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": -0.0931,
+      "item_names": -0.1174,
+      "menu_items_count": -0.1113
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.1506,
+        -0.0359
+      ],
+      "item_names": [
+        -0.188,
+        -0.0559
+      ],
+      "menu_items_count": [
+        -0.1768,
+        -0.0564
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P6",
+    "single_stage_id": "SS_FINETUNED",
+    "single_stage_overall_f1": 0.9284,
+    "two_stage_overall_f1": 0.8395,
+    "delta_stage2_minus_single": -0.0889,
+    "delta_ci95": [
+      -0.1232,
+      -0.0585
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": -0.0758,
+      "item_names": -0.0408,
+      "menu_items_count": -0.15
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.1387,
+        -0.0219
+      ],
+      "item_names": [
+        -0.0659,
+        -0.0186
+      ],
+      "menu_items_count": [
+        -0.23,
+        -0.09
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P7",
+    "single_stage_id": "SS_BASE",
+    "single_stage_overall_f1": 0.8267,
+    "two_stage_overall_f1": 0.7768,
+    "delta_stage2_minus_single": -0.0499,
+    "delta_ci95": [
+      -0.0863,
+      -0.0136
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": 0.0508,
+      "item_names": -0.054,
+      "menu_items_count": -0.1464
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        0.0052,
+        0.1012
+      ],
+      "item_names": [
+        -0.0887,
+        -0.025
+      ],
+      "menu_items_count": [
+        -0.22,
+        -0.082
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P8",
+    "single_stage_id": "SS_BASE",
+    "single_stage_overall_f1": 0.8267,
+    "two_stage_overall_f1": 0.8185,
+    "delta_stage2_minus_single": -0.0082,
+    "delta_ci95": [
+      -0.0363,
+      0.0167
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": 0.0141,
+      "item_names": -0.003,
+      "menu_items_count": -0.0359
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.0207,
+        0.0489
+      ],
+      "item_names": [
+        -0.0408,
+        0.0376
+      ],
+      "menu_items_count": [
+        -0.0959,
+        0.0188
+      ]
+    }
+  },
+  {
+    "pipeline_id": "P9",
+    "single_stage_id": "SS_BASE",
+    "single_stage_overall_f1": 0.8267,
+    "two_stage_overall_f1": 0.7365,
+    "delta_stage2_minus_single": -0.0902,
+    "delta_ci95": [
+      -0.1237,
+      -0.0574
+    ],
+    "field_delta_stage2_minus_single": {
+      "total_price": -0.1749,
+      "item_names": -0.0259,
+      "menu_items_count": -0.07
+    },
+    "field_delta_ci95": {
+      "total_price": [
+        -0.2595,
+        -0.0889
+      ],
+      "item_names": [
+        -0.0536,
+        -0.004
+      ],
+      "menu_items_count": [
+        -0.12,
+        -0.02
+      ]
+    }
+  }
+]
