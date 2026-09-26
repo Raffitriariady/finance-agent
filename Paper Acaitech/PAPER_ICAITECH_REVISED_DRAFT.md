@@ -7,7 +7,7 @@
 
 ## ABSTRACT
 
-Automated receipt extraction increasingly demands privacy-preserving local inference, yet the accuracy contribution of placing a text large language model (LLM) after a vision-language model (VLM) remains unclear. We present a controlled evaluation of three quantized VLMs on the 100-receipt CORD-v2 test split: generic Qwen2.5-VL 7B, Qwen3-VL 4B fine-tuned on CORD-v2, and its untuned base checkpoint. Each is evaluated directly and with three Stage-2 text LLMs, yielding three single-stage baselines and nine two-stage pipelines served through Ollama on one NVIDIA GeForce RTX 4070 Ti (12GB). All VLMs receive the same strict-JSON Stage-1 prompt, and each single/two-stage comparison reuses identical persisted Stage-1 outputs. Accuracy is measured over `total_price`, `item_names`, and `menu_items_count` using standard information-extraction accounting, where a wrong non-empty scalar prediction contributes both one false positive and one false negative. Overall F1 is the macro-average of the three field-level scores, and uncertainty is estimated with 1000-iteration paired receipt-level bootstrap confidence intervals. The fine-tuned VLM obtains F1 = 0.9284 and improves over its architectural base by 10.16 percentage points (paired 95% CI for the difference: [6.21, 15.11] pp). Generic and base VLMs are statistically indistinguishable under the matched prompt (0.8253 vs. 0.8267; delta CI: [-4.13, 3.61] pp). Stage 2 produces no significant overall gain for the generic or base VLM and significantly reduces accuracy for the fine-tuned VLM: its best two-stage pairing reaches 0.8395, a decrease of 8.89 pp [5.85, 12.32]. Robust JSON extraction further separates formatting from semantics: all Llama-based outputs contain parseable JSON, whereas Gemma4 truncates 19% of P5 responses at the fixed 512-token limit. Within these evaluated models, prompts, fields, dataset, hardware, and runtime, Stage 2 provides no accuracy improvement and can alter already-correct VLM outputs; the results do not establish superiority over conventional OCR or specialized document-understanding systems.
+We evaluate whether a second-stage text large language model (LLM) improves structured receipt extraction by a quantized vision-language model (VLM) on one RTX 4070 (12 GB) using Ollama. Three VLMs are tested alone and with three text LLMs on the 100-receipt CORD-v2 test split. Every VLM receives the same strict-JSON prompt, and paired systems reuse identical Stage-1 outputs. Standard information-extraction F1 is macro-averaged across `total_price`, `item_names`, and `menu_items_count`, with 1000 paired bootstrap resamples. The CORD-v2-adapted VLM reaches F1 = 0.9284, exceeding its architecture-matched base by 10.16 percentage points (paired 95% CI: [6.21, 15.11] pp). No second stage increases its corresponding single-stage point estimate; the best fine-tuned two-stage pairing reaches 0.8395. In the controlled 20-image, three-repetition latency test, the fine-tuned single-stage system also has the lowest observed post-cold mean (1.581 s) among the evaluated VLM configurations, compared with 2.241 s for its best-accuracy two-stage pairing. The result applies to these models, three fields, dataset, hardware, and runtime; OCR and specialized document-model baselines are being evaluated separately and are not yet included in this draft's conclusions.
 
 **Keywords:** *vision-language model, receipt extraction, local inference, commodity hardware, quantized LLM, CORD-v2, ablation study, two-stage pipeline, bootstrap confidence interval*
 
@@ -30,7 +30,7 @@ This paper addresses that gap through a controlled empirical investigation struc
 We evaluate three VLM variants—a generic zero-shot model (Qwen2.5-VL 7B), a CORD-v2 domain-fine-tuned model (Qwen3-VL 4B), and an untuned base counterpart sharing identical architecture and quantization—both independently and paired with three text LLMs. All VLMs receive the same strict-JSON prompt. Their outputs are generated once, persisted, and reused by the direct parser and all three Stage-2 models, so each architectural comparison differs only by the presence of Stage 2. All configurations are scored on the same three fields with paired receipt-level bootstrap analysis.
 
 Our findings yield three principal contributions:
-1. **Controlled Fine-Tuning Ablation (RQ1):** The fine-tuned and base Qwen3-VL checkpoints are evaluated with identical prompts, fields, quantization, and paired receipt samples. Fine-tuning improves overall F1 by 10.16 pp, with a paired 95% CI excluding zero.
+1. **Architecture-Matched Adaptation Comparison (RQ1):** The fine-tuned and base Qwen3-VL checkpoints are evaluated with identical prompts, fields, quantization, and paired receipt samples. The improvement associated with CORD-v2 adaptation is 10.16 pp, with a paired 95% CI excluding zero; the public checkpoint's training was not reproduced.
 2. **Prompt- and Metric-Fair Architecture Comparison (RQ3):** The generic baseline no longer receives a disadvantaged prose prompt, and standard TP/FP/FN accounting is used throughout. Under this controlled setting, no Stage-2 pairing improves overall accuracy over its corresponding VLM.
 3. **Separation of Format and Semantic Reliability:** Robust JSON payload extraction and explicit compliance diagnostics show whether an error arises from wrappers or truncation rather than field values. This reveals that Llama's markdown formatting does not cause its score, while P5's end-to-end result is materially affected by 19% length truncation.
 
@@ -90,23 +90,11 @@ The single-stage baseline omits Stage 2 entirely, extracting fields directly fro
 
 We evaluate three VLM variants across three text LLM architectures, producing nine two-stage pipelines (P1-P9) alongside three single-stage baselines. VLMs V2 and V3 use the same Qwen3-VL 4B architecture, Q4_K_M language-model quantization, and FP16 vision projector; their controlled difference is the CORD-v2 adaptation applied to V2.
 
-**TABLE I: MODEL CONFIGURATIONS**
-
-| Pipeline ID | Stage 1 VLM | Stage 2 Text LLM | VLM Category |
-|---|---|---|---|
-| P1 | Qwen2.5-VL 7B (Generic) | Qwen2.5 14B | Generic Zero-Shot |
-| P2 | Qwen2.5-VL 7B (Generic) | Gemma4 E4B | Generic Zero-Shot |
-| P3 | Qwen2.5-VL 7B (Generic) | Llama3.1 8B | Generic Zero-Shot |
-| P4 | Qwen3-VL 4B (CORD-v2 FT) | Qwen2.5 14B | Domain Fine-Tuned |
-| P5 | Qwen3-VL 4B (CORD-v2 FT) | Gemma4 E4B | Domain Fine-Tuned |
-| P6 | Qwen3-VL 4B (CORD-v2 FT) | Llama3.1 8B | Domain Fine-Tuned |
-| P7 | Qwen3-VL 4B (Base) | Qwen2.5 14B | Untuned Base Ablation |
-| P8 | Qwen3-VL 4B (Base) | Gemma4 E4B | Untuned Base Ablation |
-| P9 | Qwen3-VL 4B (Base) | Llama3.1 8B | Untuned Base Ablation |
+P1-P3 pair the generic VLM with Qwen2.5 14B, Gemma4 E4B, and Llama3.1 8B, respectively; P4-P6 use the fine-tuned VLM with the same Stage-2 order; and P7-P9 use the untuned base. SS-G, SS-FT, and SS-B refer to the corresponding single-stage VLMs. This key identifies every row in Tables I-II without repeating model names in each row.
 
 ### C. Quantization and Model Specifications
 
-All models are served in GGUF format via the local Ollama runtime:
+The evaluated VLM and text-LLM models are served in GGUF format via the local Ollama runtime:
 - **Qwen2.5-VL 7B** [3]: 7B-parameter generic VLM, language decoder quantized to 4-bit GGUF, vision encoder in FP16.
 - **Qwen3-VL 4B Fine-Tuned**: 4B-parameter VLM adapted from Qwen3-VL-4B-Instruct using language-tower LoRA (rank 16, alpha 32, dropout 0.05) on the CORD-v2 training split; the vision tower was frozen. The published checkpoint was selected by validation field F1 and converted to a Q4_K_M language model with an FP16 vision projector [25].
 - **Qwen3-VL 4B Base**: Untuned base model (`Qwen/Qwen3-VL-4B-Instruct-GGUF`), sharing identical Q4_K_M language and FP16 vision quantization.
@@ -116,13 +104,15 @@ All models are served in GGUF format via the local Ollama runtime:
 
 ### D. Experimental Setup and Shared-Output Design
 
-All experiments were executed on an isolated workstation equipped with an NVIDIA GeForce RTX 4070 Ti GPU (12GB GDDR6X VRAM), an Intel Core i9-12900K CPU, and 32GB host RAM under Windows 11 and Ollama's GGUF backend. Accuracy evaluation uses the complete official CORD-v2 test split ($N = 100$). According to the fine-tuned checkpoint's model card [25], adaptation used 800 training receipts, checkpoint selection used the separate 100-receipt validation split, and the 100-receipt test split was evaluated only after selection. Thus the test images used here were excluded from training and model selection.
+The evaluated workstation has an NVIDIA GeForce **RTX 4070** (12,282 MiB), Intel Core i9-12900K, 32 GB host RAM, and Windows 11; VLMs and text LLMs run through Ollama (0.34.2 recorded for the latency rerun). Accuracy uses all 100 official CORD-v2 test receipts. The public fine-tuned checkpoint's model card [25] reports adaptation on 800 training receipts and selection on 100 validation receipts before evaluating the test split; we did not reproduce its training and therefore describe the measured difference as associated with adaptation, not as an independently replicated training effect.
 
 To isolate the contribution of Stage 2, each VLM processes the 100 test images once and its raw output is persisted. The single-stage evaluator and all three downstream models read the same file, verified by SHA-256 hashes recorded with the results. The generic, fine-tuned, and base files each contain exactly 100 unique image indices and no inference errors. Consequently, within each VLM family, any accuracy difference is attributable to Stage-2 transformation rather than a new vision pass.
 
+Two reviewer-requested external baselines are **pending execution**: Tesseract OCR [24] followed by merchant-independent rules fixed using only the train/validation split, and the public Donut checkpoint specialized for CORD-v2 [5]. Both will process the same 100 test images, map their predictions to the three target fields, and use the same scorer; the published Donut full-schema score is not substituted for a measured three-field result. Donut's official training recipe separates train/validation/test, but the released checkpoint's model card does not independently document every training input. Their end-to-end latency will be measured separately on the same 20-image subset and workstation, with CPU OCR and a distinct Donut runtime identified explicitly. Until these runs finish, neither baseline is ranked against the VLM systems.
+
 ### E. Evaluation Metrics and Statistical Significance
 
-Extraction performance is evaluated via Precision ($P$), Recall ($R$), and F1-score ($F_1$):
+Extraction performance is evaluated via standard Precision ($P$), Recall ($R$), and F1-score ($F_1$) conventions [22]:
 $$P = \frac{\text{TP}}{\text{TP} + \text{FP}}, \quad R = \frac{\text{TP}}{\text{TP} + \text{FN}}, \quad F_1 = \frac{2 \cdot P \cdot R}{P + R}$$
 
 For scalar fields, let $p=\text{norm}(v_{\text{pred}})$ and $g=\text{norm}(v_{\text{gt}})$. An exact non-empty match adds one TP. A wrong non-empty prediction adds one FP for the spurious value and one FN for the unretrieved reference value. A missing prediction with a non-empty reference adds one FN, while a prediction for an unannotated field adds one FP. This standard IE accounting prevents the recall saturation present in the original submission.
@@ -137,24 +127,7 @@ For uncertainty, receipt indices are resampled jointly with replacement for $B=1
 
 ### F. Reproducibility Protocol and System Specifications
 
-Table II summarizes the recorded hardware, decoding parameters, and prompts used by the corrected accuracy protocol.
-
-**TABLE II: EXPERIMENTAL SYSTEM, DECODING PARAMETERS, AND PROMPTS**
-
-| Parameter | Configuration Specification |
-|---|---|
-| **GPU / VRAM** | NVIDIA GeForce RTX 4070 Ti (12,282 MB GDDR6X, 192-bit, 504 GB/s bandwidth) |
-| **Host System** | Intel Core i9-12900K, 32GB host RAM, Windows 11 |
-| **Serving Runtime** | Ollama Runtime (GGUF backend, llama.cpp execution core) |
-| **Quantization** | Q4_K_M (4-bit medium) for language decoders; FP16 for vision encoders |
-| **Decoding Config** | Greedy decoding (`temperature = 0.0`); unspecified options use runtime defaults |
-| **Context Window** | `num_ctx = 4096` tokens across all models |
-| **Max Generation** | `num_predict = 1024` tokens (Stage 1 VLM); `num_predict = 512` tokens (Stage 2 LLM) |
-| **Image Preprocessing**| PIL RGB, aspect-ratio preserved clamping to max(W,H) <= 1200 px, JPEG quality 85 |
-| **Stage 1 Prompt (all VLMs)**| `"Extract the receipt from the image into a structured JSON. Your output should contain ONLY correct JSON!"` |
-| **Stage 2 Prompt**| Verbatim template reproduced below |
-| **Stage 2 Limits** | `temperature = 0.0`, `num_ctx = 4096`, `num_predict = 512` |
-| **Provenance** | Protocol version, exact prompt, options, input/raw-output SHA-256 hashes, and bootstrap seed (`42`) stored with results |
+The corrected protocol applies the same image conversion (maximum dimension 1200 px, JPEG quality 85) and Stage-1 prompt to all VLMs: "Extract the receipt from the image into a structured JSON. Your output should contain ONLY correct JSON!" Ollama decoding uses `temperature=0.0`, `num_ctx=4096`, and `num_predict=1024` for Stage 1 or `512` for Stage 2; other options use runtime defaults. Language-model weights use GGUF quantization and VLM vision projectors remain FP16. Prompts, options, model identities, and raw-output hashes are retained with the experimental records.
 
 The exact Stage-2 template, followed by the persisted Stage-1 output substituted for `{stage1_output}`, is:
 
@@ -175,45 +148,51 @@ Receipt data:
 
 ## IV. EXPERIMENTAL RESULTS
 
-### A. Single-Stage Baselines
+### A. Matched Three-Field Accuracy
 
-Table III reports all single-stage models under the same strict-JSON prompt, parser, three-field target, and standard IE metric. The generic and base VLMs are nearly tied at 0.8253 and 0.8267. The fine-tuned VLM reaches 0.9284, with improvements on every field. Its paired difference from the base model is +0.1016 [95% CI: 0.0621, 0.1511], directly supporting RQ1.
+Table I scores 100 test receipts using the same parser and metric for every VLM configuration. The fine-tuned single-stage VLM has the highest point estimate (0.9284); P6 is the highest-scoring two-stage system (0.8395). The two requested external baseline rows remain unfilled until their independent runs are complete. Confidence intervals are receipt-level bootstrap intervals; the per-field columns are F1 scores, not separate full-schema CORD-v2 results.
 
-**TABLE III: SINGLE-STAGE ACCURACY UNDER MATCHED PROMPTING (N = 100)**
+**TABLE I: MATCHED RECEIPT EXTRACTION ACCURACY (N = 100)**
 
-| VLM Model | Overall F1 (95% CI) | Precision | Recall | `total_price` F1 | `item_names` F1 | `menu_items_count` F1 | Parseable JSON |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Qwen2.5-VL 7B Generic | 0.8253 [0.7760, 0.8683] | 0.8297 | 0.8219 | 0.9091 | 0.7360 | 0.8308 | 100% |
-| Qwen3-VL 4B Base | 0.8267 [0.7782, 0.8699] | 0.8274 | 0.8278 | 0.8415 | 0.7786 | 0.8600 | 100% |
-| **Qwen3-VL 4B FT** | **0.9284 [0.8999, 0.9531]** | **0.9307** | **0.9261** | **0.9681** | **0.8770** | **0.9400** | **100%** |
+| System | Macro-F1 [95% CI] | `total_price` | `item_names` | `menu_items_count` |
+|---|:---:|:---:|:---:|:---:|
+| SS-G | 0.8253 [0.7760, 0.8683] | 0.9091 | 0.7360 | 0.8308 |
+| **SS-FT** | **0.9284 [0.8999, 0.9531]** | **0.9681** | **0.8770** | **0.9400** |
+| SS-B | 0.8267 [0.7782, 0.8699] | 0.8415 | 0.7786 | 0.8600 |
+| P1 | 0.8133 [0.7681, 0.8533] | 0.9691 | 0.7119 | 0.7590 |
+| P2 | 0.8214 [0.7731, 0.8636] | 0.9381 | 0.6953 | 0.8308 |
+| P3 | 0.7525 [0.7007, 0.8038] | 0.8410 | 0.6919 | 0.7245 |
+| P4 | 0.8279 [0.7859, 0.8661] | 0.9538 | 0.8000 | 0.7300 |
+| P5 | 0.8211 [0.7624, 0.8748] | 0.8750 | 0.7596 | 0.8287 |
+| P6 | 0.8395 [0.8001, 0.8762] | 0.8923 | 0.8362 | 0.7900 |
+| P7 | 0.7768 [0.7244, 0.8248] | 0.8923 | 0.7246 | 0.7136 |
+| P8 | 0.8185 [0.7699, 0.8598] | 0.8557 | 0.7757 | 0.8241 |
+| P9 | 0.7365 [0.6802, 0.7881] | 0.6667 | 0.7528 | 0.7900 |
+| Tesseract + rules | [PENDING BASELINE] | — | — | — |
+| Donut-CORD-v2 | [PENDING BASELINE] | — | — | — |
 
-Although every generic response contains a parseable JSON payload, all are enclosed in markdown fences and therefore fail raw-only compliance. The robust payload extractor prevents this presentation difference from being counted as a semantic error.
+### B. End-to-End Latency and GPU Memory
 
-### B. Two-Stage Pipeline Accuracy
+Table II uses the same 20 images (seed 42) in three repetitions per configuration on the RTX 4070. Each repetition starts after model unloading. The first request is cold; the other 19 are labeled **post-cold**, even if a model reload occurs on the second request. End-to-end timing runs from the Stage-1 call through the final Stage-2 response; sampled GPU memory is monitored outside the timed code path. The last two rows await separate runs, with CPU OCR and Donut's non-Ollama runtime clearly distinguished from the VLM systems.
 
-Table IV reports the nine two-stage pipelines under the same three-field metric. P6 has the highest two-stage point estimate (0.8395), but remains below its own fine-tuned single-stage input. No two-stage pipeline exceeds the fine-tuned single-stage baseline.
+**TABLE II: LATENCY AND SAMPLED GPU VRAM (20 IMAGES × 3 REPETITIONS)**
 
-**TABLE IV: TWO-STAGE ACCURACY AND FORMAT RELIABILITY (N = 100)**
-
-| # | Pipeline (VLM + Text LLM) | Overall F1 (95% CI) | `total_price` | `item_names` | `menu_items_count` | Parseable JSON |
-|---|---|:---:|:---:|:---:|:---:|:---:|
-| P1 | Generic + Qwen2.5 14B | 0.8133 [0.7681, 0.8533] | 0.9691 | 0.7119 | 0.7590 | 100% |
-| P2 | Generic + Gemma4 E4B | 0.8214 [0.7731, 0.8636] | 0.9381 | 0.6953 | 0.8308 | 99% |
-| P3 | Generic + Llama3.1 8B | 0.7525 [0.7007, 0.8038] | 0.8410 | 0.6919 | 0.7245 | 100% |
-| P4 | Fine-Tuned + Qwen2.5 14B | 0.8279 [0.7859, 0.8661] | 0.9538 | 0.8000 | 0.7300 | 100% |
-| P5 | Fine-Tuned + Gemma4 E4B | 0.8211 [0.7624, 0.8748] | 0.8750 | 0.7596 | 0.8287 | 81% |
-| **P6** | **Fine-Tuned + Llama3.1 8B** | **0.8395 [0.8001, 0.8762]** | **0.8923** | **0.8362** | **0.7900** | **100%** |
-| P7 | Base + Qwen2.5 14B | 0.7768 [0.7244, 0.8248] | 0.8923 | 0.7246 | 0.7136 | 100% |
-| P8 | Base + Gemma4 E4B | 0.8185 [0.7699, 0.8598] | 0.8557 | 0.7757 | 0.8241 | 99% |
-| P9 | Base + Llama3.1 8B | 0.7365 [0.6802, 0.7881] | 0.6667 | 0.7528 | 0.7900 | 100% |
-
-Raw-only JSON compliance is 100%, 99%, 23%, 100%, 81%, 0%, 100%, 99%, and 88% for P1-P9, respectively. P2 and P8 each have one length-capped response, while P5 has 19; the remaining pipelines have none.
-
-### C. Controlled Latency Benchmark Status
-
-The earlier latency run is not combined with Tables III-IV because it used a two-field Stage-2 prompt, labeled all requests in the first repetition as cold starts, and did not persist VRAM samples. Combining those timings with the corrected three-field accuracy results would recreate the workload asymmetry identified during revision. Table V is therefore reserved for a controlled rerun that uses the exact prompts in Table II, includes all three single-stage baselines, randomizes configuration and image order, and unloads models before each repetition. Only the first request after each verified unload is labeled cold; the remaining requests are steady-state observations. The protocol persists idle and stage-level peak VRAM measurements together with `ollama ps` residency snapshots. Until that run is complete, this draft makes no Pareto-optimality or measured co-residency claim.
-
-**TABLE V: CONTROLLED THREE-FIELD LATENCY AND VRAM RESULTS [PENDING RERUN]**
+| System | Cold mean (s), n=3 | Post-cold mean (s), n=57 | Post-cold p95 (s) | Peak GPU VRAM (MiB) |
+|---|:---:|:---:|:---:|:---:|
+| SS-G | 6.162 | 2.410 | 3.881 | 7,107 |
+| **SS-FT** | **5.230** | **1.581** | **2.457** | **4,853** |
+| SS-B | 5.199 | 1.727 | 2.688 | 4,466 |
+| P1 | 15.653 | 13.305 | 15.433 | 9,655 |
+| P2 | 14.825 | 3.142 | 5.267 | 11,498 |
+| P3 | 13.295 | 11.726 | 13.858 | 7,102 |
+| P4 | 10.702 | 11.688 | 12.960 | 9,601 |
+| P5 | 16.173 | 3.434 | 7.486 | 9,239 |
+| P6 | 8.469 | 2.241 | 3.344 | 10,069 |
+| P7 | 12.704 | 11.610 | 13.057 | 9,601 |
+| P8 | 13.487 | 2.402 | 3.937 | 8,850 |
+| P9 | 7.540 | 2.394 | 3.609 | 9,678 |
+| Tesseract + rules (CPU) | [PENDING] | — | — | N/A |
+| Donut-CORD-v2 (Transformers) | [PENDING] | — | — | — |
 
 ---
 
@@ -221,33 +200,19 @@ The earlier latency run is not combined with Tables III-IV because it used a two
 
 ### A. Effect of Domain Fine-Tuning (RQ1)
 
-The single-stage comparison in Table III provides the cleanest controlled estimate because the fine-tuned and base systems share architecture, quantization, prompt, parser, and test receipts. Fine-tuning raises macro-F1 from 0.8267 to 0.9284, a paired increase of **+10.16 pp [95% CI: +6.21, +15.11]**. Improvements occur for all fields: +12.66 pp for `total_price`, +9.84 pp for `item_names`, and +8.00 pp for `menu_items_count`; each paired field interval excludes zero.
+The architecture-matched single-stage comparison in Table I shows a **+10.16 pp [paired 95% CI: +6.21, +15.11]** macro-F1 difference associated with CORD-v2 adaptation (0.9284 vs. 0.8267). Gains occur on all three fields: +12.66 pp for `total_price`, +9.84 pp for `item_names`, and +8.00 pp for `menu_items_count`; each paired interval excludes zero. The public checkpoint's training was not reproduced.
 
 The fine-tuned model also exceeds the larger generic model by +10.31 pp [95% CI: +5.96, +14.71]. By contrast, generic-minus-base is -0.14 pp [95% CI: -4.13, +3.61], so these data do not establish an overall difference between the two untuned models. The two-stage scores are not used as the primary fine-tuning estimate because downstream model-specific errors can mask upstream gains, as illustrated by P5's truncation failures.
 
 ### B. Accuracy-Latency Trade-Off (RQ2)
 
-The corrected accuracy experiment identifies the fine-tuned single-stage model as the most accurate evaluated configuration (F1 = 0.9284). It does not yet establish the latency coordinate needed for an accuracy-latency frontier. The previous timing run used a different Stage-2 workload and lacked persisted memory-residency evidence; therefore its timings cannot be joined to the corrected F1 values. Claims of measured co-residency, swap penalties, a two-tier latency regime, and a globally Pareto-optimal configuration are withheld pending the controlled rerun specified in Section IV.C.
+Among the **12 evaluated VLM configurations**, SS-FT has both the highest F1 (0.9284) and the lowest observed post-cold mean latency (1.581 s), making it the only non-dominated configuration on these two measured coordinates under the 12 GB GPU constraint. P6, its highest-accuracy two-stage pairing, reaches F1 = 0.8395 at 2.241 s: Stage 2 adds 0.660 s to the measured post-cold mean while lowering F1. SS-B has slightly lower cold mean than SS-FT (5.199 vs. 5.230 s), but with only three cold observations and substantial variation this is not evidence of a meaningful cold-start advantage. Peak VRAM is reported as a constraint, not as a third Pareto objective; if memory itself is optimized, SS-B has a lower measured peak (4,466 vs. 4,853 MiB).
+
+The one-probe-per-configuration residency diagnostic and per-request Ollama load durations support repeated VLM/LLM reloading in P1, P3, P4, and P7 (both stages reload on all 57 post-cold requests). P6 and P9 show simultaneous residency in the diagnostic probe; P2, P5, and P8 reload the VLM once after each cold request, then show simultaneous residency. These are observations of this Ollama run, not proof of a general VRAM eviction policy or performance on another GPU. The pending OCR and Donut results are not included in the present Pareto comparison; recommendations across architectural paradigms require those measured baselines.
 
 ### C. When Does the Second Stage Help? (RQ3)
 
-Because every downstream system consumes the exact same persisted Stage-1 output as its single-stage comparator, the paired differences in Table VI isolate the transformation introduced by Stage 2. None of the nine point estimates improves. Six intervals exclude zero in the negative direction; P1, P2, and P8 are statistically inconclusive but still have negative point estimates.
-
-**TABLE VI: PAIRED STAGE-2 EFFECT ON MACRO-F1 (N = 100)**
-
-| Pipeline | VLM Family | Stage 2 LLM | Stage 2 minus Single (pp) | Paired 95% CI (pp) |
-|---|---|---|:---:|:---:|
-| P1 | Generic | Qwen2.5 14B | -1.20 | [-3.77, +1.25] |
-| P2 | Generic | Gemma4 E4B | -0.39 | [-2.76, +1.62] |
-| P3 | Generic | Llama3.1 8B | **-7.28** | **[-10.70, -3.98]** |
-| P4 | Fine-Tuned | Qwen2.5 14B | **-10.04** | **[-13.50, -6.60]** |
-| P5 | Fine-Tuned | Gemma4 E4B | **-10.73** | **[-15.96, -5.97]** |
-| P6 | Fine-Tuned | Llama3.1 8B | **-8.89** | **[-12.32, -5.85]** |
-| P7 | Base | Qwen2.5 14B | **-4.99** | **[-8.63, -1.36]** |
-| P8 | Base | Gemma4 E4B | -0.82 | [-3.63, +1.67] |
-| P9 | Base | Llama3.1 8B | **-9.02** | **[-12.37, -5.74]** |
-
-For the generic and base families, the best downstream variants (P2 and P8) are statistically indistinguishable from direct extraction, not better. For the fine-tuned family, even the best downstream variant P6 reduces F1 by 8.89 pp with an interval wholly below zero. Stage 2 can still provide modular schema conversion or policy enforcement in deployments that require it, but within the evaluated models, prompts, three-field schema, and CORD-v2 test set, it provides no evidence of improved extraction accuracy when Stage 1 already targets that schema.
+Because every downstream model consumes the same persisted Stage-1 output as its single-stage comparator, the paired differences isolate Stage 2. None of the nine point estimates improves. The intervals for P1 (−1.20 pp, [−3.77, +1.25]), P2 (−0.39 pp, [−2.76, +1.62]), and P8 (−0.82 pp, [−3.63, +1.67]) include zero; the other six intervals are wholly negative. Even P6, the best fine-tuned two-stage variant, reduces F1 by **8.89 pp [paired 95% CI: −12.32, −5.85]**. Stage 2 might serve other functions, but this test provides no evidence of an accuracy gain when Stage 1 already targets the required schema.
 
 ### D. Format Reliability and Truncation
 
@@ -262,15 +227,15 @@ Several constraints bound this study:
 2. **Checkpoint Provenance:** Training/test separation and adaptation settings follow the public fine-tuned checkpoint's model card. The study did not reproduce checkpoint training from source, so undocumented training choices remain a threat to reproducibility.
 3. **Generation Budget:** All Stage-2 models use a 512-token output cap. P5's 19 capped generations demonstrate that this setting can affect end-to-end reliability; larger caps or constrained decoding may change its result.
 4. **Parser Dependence:** Payload extraction accepts JSON inside wrappers. We therefore report raw compliance separately, but deployment systems with stricter interfaces may observe a higher failure rate.
-5. **Comparative Baseline Scope:** The experiment does not include a conventional OCR-plus-parser, OCR-plus-LLM, or specialized document-understanding baseline. The results therefore compare only the evaluated VLM-based configurations and do not establish superiority over those alternative paradigms.
-6. **Systems Scope:** All experiments use one NVIDIA GeForce RTX 4070 Ti, one Windows/Ollama serving environment, and one set of quantized model builds. The controlled latency/VRAM rerun is pending; no claim about latency tiers, model co-residency, memory causality, Pareto optimality, or behavior on other hardware and runtimes should be inferred from the accuracy tables.
+5. **Comparative Baseline Scope:** OCR-plus-parser and Donut baseline experiments are pending. Results currently compare only the 12 tested VLM-based configurations; they cannot establish superiority over conventional OCR or specialized document systems. OCR-plus-LLM is also not tested.
+6. **Systems Scope:** VLM latency/VRAM is measured on one NVIDIA GeForce RTX 4070, one Windows/Ollama serving environment, and one set of model builds. Sampled peak VRAM and one separate residency probe per configuration do not reveal all scheduler behavior or transfer to other GPUs and runtimes. CPU OCR and Donut will use different execution backends.
 7. **Statistical Scope:** Paired bootstrap intervals quantify sampling uncertainty on this test set; they do not address distribution shift, model-version drift, or repeated-training variability.
 
 ---
 
 ## VI. CONCLUSION
 
-This paper presents a corrected, controlled accuracy study of single-stage and two-stage quantized VLM-LLM pipelines for receipt extraction. All VLMs receive the same prompt, all systems are scored on the same three fields with standard IE errors, and Stage-2 effects use paired receipt-level bootstrap intervals over shared persisted inputs. The fine-tuned Qwen3-VL 4B is the strongest tested configuration at F1 = 0.9284 [0.8999, 0.9531], improving over its architecture-matched base by +10.16 pp [6.21, 15.11]. In contrast, no Stage-2 pipeline improves its corresponding single-stage point estimate; the best fine-tuned two-stage variant reduces F1 by 8.89 pp [5.85, 12.32], and P5 additionally exposes a 19% length-truncation failure rate. Within the evaluated CORD-v2 receipts, three-field schema, model builds, prompts, and Ollama environment, these findings support domain adaptation for direct structured extraction but provide no evidence of an accuracy benefit from downstream restructuring. They do not establish comparative performance against OCR-based or specialized document-understanding systems and should not be treated as a general deployment recommendation. RQ2 remains open until latency and VRAM are rerun under the same three-field workload, so this revision makes no global Pareto claim.
+With matched prompts, three-field scoring, and shared Stage-1 outputs, the fine-tuned single-stage VLM has the highest F1 (0.9284) and the lowest post-cold mean latency (1.581 s) of the 12 evaluated VLM configurations on the RTX 4070/Ollama setup. Its F1 exceeds the matched base by 10.16 pp [paired 95% CI: 6.21, 15.11], while no tested Stage 2 raises its corresponding single-stage point estimate. These observations answer RQ1-RQ3 within the studied three-field CORD-v2 setting, not as a general deployment recommendation. The planned OCR-plus-parser and specialized document-model results must be evaluated before claiming superiority or an overall accuracy–latency optimum across different architectural paradigms.
 
 ---
 
