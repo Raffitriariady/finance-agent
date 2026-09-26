@@ -1,0 +1,309 @@
+{
+  "protocol_version": "icaitech-latency-v2-three-field-controlled",
+  "status": "completed",
+  "started_at_utc": "2026-09-26T17:06:45.240442+00:00",
+  "script_sha256": "4a619b63e76c9cb6a5b2d2fe154c5c3d6135a8dbb517d8e1149fddc52c8107a1",
+  "dataset": "naver-clova-ix/cord-v2",
+  "dataset_split": "test",
+  "dataset_fingerprint": "1203e8de0a129f13",
+  "sample_size": 20,
+  "sample_indices": [
+    81,
+    14,
+    3,
+    94,
+    35,
+    31,
+    28,
+    17,
+    13,
+    86,
+    69,
+    11,
+    75,
+    54,
+    4,
+    27,
+    29,
+    64,
+    77,
+    71
+  ],
+  "sample_image_jpeg_sha256": {
+    "81": "2aae442f6e2f488c5f55f334c2611320f30175b580f7853252a3814290a1c9da",
+    "14": "3754fe45a53af84b8807dff2bfcb6f31b5089b7fbbf4c741561297b75e2f2f4d",
+    "3": "93269465752f0e5633a2ff0d2312c6a39b2a598d5def2da8f7ad9582d406a4df",
+    "94": "cbfab6be268dc148a5146abe66370e869172c0fecc72624c74b38f3c03422b2e",
+    "35": "ea805a219f14ccb548dc1a7890d644eba5f57648e67b5f6b2dc9f7b0cb950b0d",
+    "31": "900af57c1b791d7ba0cfa6e62077281b8a8ef926b277de09500524c7b81f2229",
+    "28": "cfc562bbf230409c961c4527b8ab0ba22b1c7d2718769a9cbd82be16ed8f0e7f",
+    "17": "c7a15ee9102c91d69d9af41aec46cf58b96ed63e131e792fc85c884b4a62ed53",
+    "13": "690fadf8d35e0adc63cd06819d95bf36a99692500f1777b025d54b19738cbfe8",
+    "86": "3ab804e22df1916a3368223d1ad40c959ffbc2a70a67b1657897ef07404e5c02",
+    "69": "552e6778392746234057b7a94dd4deb73ce232f3994bd2c1b2f725f85df004e3",
+    "11": "8e7ecbcb97d2f93ddc77b5890a6d6aabe158b80c65d094b426cf9ac1fbf9a2d4",
+    "75": "d09fef9fc08d5a926ff8751f5a14289cb555625e12b0afb9cc71c8b51b95307f",
+    "54": "1d14fb85e6119413553eb31854b644fb4c998457bb7407d059469e914453ed07",
+    "4": "ae131dd14c6da75fb33ce189613ad5079e1195219b4db64d6e08e6d968bbaab0",
+    "27": "e9df07c4f9d5f63f9488ab1563c4cd29334c2a08fe62699f51f199412391d32b",
+    "29": "5aa1faeedc61c20807df5c8a4793f66d74b9d8f8dc6014450cbadc61568a7da2",
+    "64": "98b3ffe9a55cee0eb175e64460cb774c59516bc175f9cfaa66bff06b7da98301",
+    "77": "811d6c101faf6e4f9e3ff95443593e29250515d390353e27e09da0bfa5a480e5",
+    "71": "cbe5fb68fb11bb06597a643d3cc4a132c57effbe2ac9b19d54716ef7955ecb39"
+  },
+  "repetitions": 3,
+  "random_seed": 42,
+  "cold_start_definition": "only request_index_in_repetition=0 after verified model unload",
+  "configuration_execution_order": [
+    "P5",
+    "P3",
+    "SS_BASE",
+    "P6",
+    "P7",
+    "P4",
+    "P9",
+    "P1",
+    "P2",
+    "SS_GENERIC",
+    "SS_FINETUNED",
+    "P8"
+  ],
+  "stage1_prompt": "Extract the receipt from the image into a structured JSON. Your output should contain ONLY correct JSON!",
+  "stage2_prompt_template": "You are an assistant that parses receipt data into strict JSON.\nGiven the receipt data below, return one JSON object with exactly these keys:\n- \"total_price\": number or string containing the grand total paid;\n- \"item_names\": array of strings containing every purchased menu-line name;\n- \"menu_items_count\": integer number of annotated menu lines. Count every listed line, including repeated names.\nUse null for a missing scalar field and [] for missing item_names.\nReturn only the JSON object without markdown fences or explanation.\n\nReceipt data:\n{stage1_output}",
+  "stage1_options": {
+    "temperature": 0.0,
+    "num_predict": 1024,
+    "num_ctx": 4096
+  },
+  "stage2_options": {
+    "temperature": 0.0,
+    "num_predict": 512,
+    "num_ctx": 4096
+  },
+  "keep_alive": "10m",
+  "vram_poll_interval_ms": 100,
+  "gpu_index": 0,
+  "configuration_definitions": [
+    {
+      "id": "SS_GENERIC",
+      "architecture": "single_stage",
+      "vlm": "qwen2.5vl",
+      "text": null,
+      "category": "generic_strict_json"
+    },
+    {
+      "id": "SS_FINETUNED",
+      "architecture": "single_stage",
+      "vlm": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+      "text": null,
+      "category": "finetuned"
+    },
+    {
+      "id": "SS_BASE",
+      "architecture": "single_stage",
+      "vlm": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+      "text": null,
+      "category": "base_ablation"
+    },
+    {
+      "id": "P1",
+      "architecture": "two_stage",
+      "vlm": "qwen2.5vl",
+      "text": "qwen2.5:14b",
+      "category": "generic_strict_json"
+    },
+    {
+      "id": "P2",
+      "architecture": "two_stage",
+      "vlm": "qwen2.5vl",
+      "text": "gemma4:e4b",
+      "category": "generic_strict_json"
+    },
+    {
+      "id": "P3",
+      "architecture": "two_stage",
+      "vlm": "qwen2.5vl",
+      "text": "llama3.1:8b",
+      "category": "generic_strict_json"
+    },
+    {
+      "id": "P4",
+      "architecture": "two_stage",
+      "vlm": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+      "text": "qwen2.5:14b",
+      "category": "finetuned"
+    },
+    {
+      "id": "P5",
+      "architecture": "two_stage",
+      "vlm": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+      "text": "gemma4:e4b",
+      "category": "finetuned"
+    },
+    {
+      "id": "P6",
+      "architecture": "two_stage",
+      "vlm": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+      "text": "llama3.1:8b",
+      "category": "finetuned"
+    },
+    {
+      "id": "P7",
+      "architecture": "two_stage",
+      "vlm": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+      "text": "qwen2.5:14b",
+      "category": "base_ablation"
+    },
+    {
+      "id": "P8",
+      "architecture": "two_stage",
+      "vlm": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+      "text": "gemma4:e4b",
+      "category": "base_ablation"
+    },
+    {
+      "id": "P9",
+      "architecture": "two_stage",
+      "vlm": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+      "text": "llama3.1:8b",
+      "category": "base_ablation"
+    }
+  ],
+  "environment": {
+    "gpu": "0, GPU-8b7c918b-7323-1b8f-dbf4-986012e35745, NVIDIA GeForce RTX 4070, 12282 MiB, 591.86",
+    "gpu_inventory": "0, GPU-8b7c918b-7323-1b8f-dbf4-986012e35745, NVIDIA GeForce RTX 4070, 12282 MiB, 591.86",
+    "gpu_index": 0,
+    "ollama_host": "http://127.0.0.1:11434",
+    "ollama_cli_version": "ollama version is 0.34.2",
+    "ollama_model_inventory": "NAME                                                             ID              SIZE      MODIFIED     \nqwen2.5:32b                                                      9f13ba1299af    19 GB     6 weeks ago     \nhf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M                      adecd8a0d554    3.0 GB    7 weeks ago     \nllama3.1:8b                                                      46e0c10c039e    4.9 GB    7 weeks ago     \ngemma4:e4b                                                       c6eb396dbd59    9.6 GB    7 weeks ago     \nhf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf:latest    064a899bc2a9    3.3 GB    7 weeks ago     \nqwen2.5:7b-instruct                                              845dbda0ea48    4.7 GB    2 months ago    \nqwen3.5:9b                                                       6488c96fa5fa    6.6 GB    2 months ago    \nqwen2.5vl:latest                                                 5ced39dfa4ba    6.0 GB    2 months ago    \nqwen2.5vl:3b                                                     fb90415cde1e    3.2 GB    2 months ago    \nqwen3-vl:8b                                                      901cae732162    6.1 GB    2 months ago    \nZimaBlueAI/Qwen3.5-9B-DeepSeek-V4-Flash-GGUF:latest              7eab901ce9d4    5.6 GB    2 months ago    \nfredrezones55/chandra-ocr-2:latest                               f6ea1f1f31e2    5.8 GB    2 months ago    \nqwen2.5:14b                                                      7cdf5a0187d5    9.0 GB    2 months ago",
+    "ollama_model_identities": [
+      {
+        "name": "qwen2.5:32b",
+        "model_id": "9f13ba1299af"
+      },
+      {
+        "name": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+        "model_id": "adecd8a0d554"
+      },
+      {
+        "name": "llama3.1:8b",
+        "model_id": "46e0c10c039e"
+      },
+      {
+        "name": "gemma4:e4b",
+        "model_id": "c6eb396dbd59"
+      },
+      {
+        "name": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf:latest",
+        "model_id": "064a899bc2a9"
+      },
+      {
+        "name": "qwen2.5:7b-instruct",
+        "model_id": "845dbda0ea48"
+      },
+      {
+        "name": "qwen3.5:9b",
+        "model_id": "6488c96fa5fa"
+      },
+      {
+        "name": "qwen2.5vl:latest",
+        "model_id": "5ced39dfa4ba"
+      },
+      {
+        "name": "qwen2.5vl:3b",
+        "model_id": "fb90415cde1e"
+      },
+      {
+        "name": "qwen3-vl:8b",
+        "model_id": "901cae732162"
+      },
+      {
+        "name": "ZimaBlueAI/Qwen3.5-9B-DeepSeek-V4-Flash-GGUF:latest",
+        "model_id": "7eab901ce9d4"
+      },
+      {
+        "name": "fredrezones55/chandra-ocr-2:latest",
+        "model_id": "f6ea1f1f31e2"
+      },
+      {
+        "name": "qwen2.5:14b",
+        "model_id": "7cdf5a0187d5"
+      }
+    ],
+    "ollama_python_version": "0.6.2",
+    "python_version": "3.12.7 | packaged by Anaconda, Inc. | (main, Oct  4 2024, 13:17:27) [MSC v.1929 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26200-SP0"
+  },
+  "environment_identity": {
+    "gpu": "0, GPU-8b7c918b-7323-1b8f-dbf4-986012e35745, NVIDIA GeForce RTX 4070, 12282 MiB, 591.86",
+    "gpu_index": 0,
+    "ollama_host": "http://127.0.0.1:11434",
+    "ollama_cli_version": "ollama version is 0.34.2",
+    "ollama_python_version": "0.6.2",
+    "ollama_model_identities": [
+      {
+        "name": "qwen2.5:32b",
+        "model_id": "9f13ba1299af"
+      },
+      {
+        "name": "hf.co/Qwen/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M",
+        "model_id": "adecd8a0d554"
+      },
+      {
+        "name": "llama3.1:8b",
+        "model_id": "46e0c10c039e"
+      },
+      {
+        "name": "gemma4:e4b",
+        "model_id": "c6eb396dbd59"
+      },
+      {
+        "name": "hf.co/ratlinghitman/qwen3vl-4b-receipt-extraction-gguf:latest",
+        "model_id": "064a899bc2a9"
+      },
+      {
+        "name": "qwen2.5:7b-instruct",
+        "model_id": "845dbda0ea48"
+      },
+      {
+        "name": "qwen3.5:9b",
+        "model_id": "6488c96fa5fa"
+      },
+      {
+        "name": "qwen2.5vl:latest",
+        "model_id": "5ced39dfa4ba"
+      },
+      {
+        "name": "qwen2.5vl:3b",
+        "model_id": "fb90415cde1e"
+      },
+      {
+        "name": "qwen3-vl:8b",
+        "model_id": "901cae732162"
+      },
+      {
+        "name": "ZimaBlueAI/Qwen3.5-9B-DeepSeek-V4-Flash-GGUF:latest",
+        "model_id": "7eab901ce9d4"
+      },
+      {
+        "name": "fredrezones55/chandra-ocr-2:latest",
+        "model_id": "f6ea1f1f31e2"
+      },
+      {
+        "name": "qwen2.5:14b",
+        "model_id": "7cdf5a0187d5"
+      }
+    ],
+    "python_version": "3.12.7 | packaged by Anaconda, Inc. | (main, Oct  4 2024, 13:17:27) [MSC v.1929 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26200-SP0"
+  },
+  "output_files": {
+    "progress": "eval_results\\latency_v2_corrected\\latency_progress.jsonl",
+    "residency_probes": "eval_results\\latency_v2_corrected\\residency_probes.jsonl",
+    "summary": "eval_results\\latency_v2_corrected\\latency_summary.json"
+  },
+  "completed_at_utc": "2026-09-26T18:25:09.680176+00:00",
+  "progress_sha256": "f3aa3b8ec924c7a3409acec52e34aa59503b9910b634d2ce59fa8268e6fec498",
+  "residency_probes_sha256": "1a8c01fd3523d865026d108f7cead2cd302cb29b8f772f3474a268f8ef37812a",
+  "summary_sha256": "0f2145d7ad85ccccf4c4fe37128c288741089f94897e0ff132f7878142aef98e"
+}
