@@ -1,7 +1,8 @@
 {
   "provenance": {
     "protocol_version": "icaitech-accuracy-v2-standard-ie-three-field",
-    "generated_at_utc": "2026-09-26T09:50:43.349955+00:00",
+    "scoring_revision": 2,
+    "generated_at_utc": "2026-09-26T10:05:42.000767+00:00",
     "dataset": "naver-clova-ix/cord-v2",
     "dataset_split": "test",
     "n_receipts": 100,
@@ -30,7 +31,8 @@
       "SS_FINETUNED": "9c3cd1079bd40dfa15130559012bea532fe3de187f2f6b7977761ae0e8c034af",
       "SS_BASE": "839bb58c6511432900a843c90001735388c3bb85e9626dd1e015008546f4a224"
     },
-    "raw_progress_sha256": "0568e5cf008157fb1e4ca4f4cf76a04de34d615a3d1880bd6c1232bc686025db"
+    "raw_progress_sha256": "0568e5cf008157fb1e4ca4f4cf76a04de34d615a3d1880bd6c1232bc686025db",
+    "scoring_script_sha256": "7498b2c20f054cdcab8445f5a6601b0892b08a9fe203ea3b4d9da8849940a419"
   },
   "single_stage": [
     {
@@ -53,7 +55,9 @@
           "tp": 85,
           "fp": 7,
           "fn": 10,
-          "receipt_coverage": 0.9684
+          "receipt_coverage": 0.9263,
+          "prediction_rate_all_receipts": 0.92,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.7127,
@@ -62,7 +66,9 @@
           "tp": 191,
           "fp": 77,
           "fn": 60,
-          "receipt_coverage": 0.93
+          "receipt_coverage": 0.93,
+          "prediction_rate_all_receipts": 0.93,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.8526,
@@ -71,7 +77,9 @@
           "tp": 81,
           "fp": 14,
           "fn": 19,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -97,7 +105,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 0,
         "raw_json_compliant_rate": 0.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.8253,
+        "field_f1": {
+          "total_price": 0.9091,
+          "item_names": 0.736,
+          "menu_items_count": 0.8308
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -120,7 +140,9 @@
           "tp": 91,
           "fp": 2,
           "fn": 4,
-          "receipt_coverage": 0.9789
+          "receipt_coverage": 0.9579,
+          "prediction_rate_all_receipts": 0.93,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.8735,
@@ -129,7 +151,9 @@
           "tp": 221,
           "fp": 32,
           "fn": 30,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.94,
@@ -138,7 +162,9 @@
           "tp": 94,
           "fp": 6,
           "fn": 6,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -164,7 +190,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 100,
         "raw_json_compliant_rate": 1.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.9284,
+        "field_f1": {
+          "total_price": 0.9681,
+          "item_names": 0.877,
+          "menu_items_count": 0.94
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -187,7 +225,9 @@
           "tp": 77,
           "fp": 11,
           "fn": 18,
-          "receipt_coverage": 0.9263
+          "receipt_coverage": 0.8947,
+          "prediction_rate_all_receipts": 0.88,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.7473,
@@ -196,7 +236,9 @@
           "tp": 204,
           "fp": 69,
           "fn": 47,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.86,
@@ -205,7 +247,9 @@
           "tp": 86,
           "fp": 14,
           "fn": 14,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -231,7 +275,108 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 100,
         "raw_json_compliant_rate": 1.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.8267,
+        "field_f1": {
+          "total_price": 0.8415,
+          "item_names": 0.7786,
+          "menu_items_count": 0.86
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
+      }
+    }
+  ],
+  "paired_single_stage_comparisons": [
+    {
+      "comparison_id": "FT_MINUS_BASE",
+      "left_configuration_id": "SS_FINETUNED",
+      "right_configuration_id": "SS_BASE",
+      "delta_left_minus_right": 0.1016,
+      "delta_ci95": [
+        0.0621,
+        0.1511
+      ],
+      "field_delta_left_minus_right": {
+        "total_price": 0.1266,
+        "item_names": 0.0984,
+        "menu_items_count": 0.08
+      },
+      "field_delta_ci95": {
+        "total_price": [
+          0.0597,
+          0.1988
+        ],
+        "item_names": [
+          0.0416,
+          0.1684
+        ],
+        "menu_items_count": [
+          0.02,
+          0.15
+        ]
+      }
+    },
+    {
+      "comparison_id": "GENERIC_MINUS_BASE",
+      "left_configuration_id": "SS_GENERIC",
+      "right_configuration_id": "SS_BASE",
+      "delta_left_minus_right": -0.0014,
+      "delta_ci95": [
+        -0.0413,
+        0.0361
+      ],
+      "field_delta_left_minus_right": {
+        "total_price": 0.0676,
+        "item_names": -0.0426,
+        "menu_items_count": -0.0292
+      },
+      "field_delta_ci95": {
+        "total_price": [
+          0.0105,
+          0.1342
+        ],
+        "item_names": [
+          -0.1391,
+          0.0379
+        ],
+        "menu_items_count": [
+          -0.0709,
+          0.0098
+        ]
+      }
+    },
+    {
+      "comparison_id": "FT_MINUS_GENERIC",
+      "left_configuration_id": "SS_FINETUNED",
+      "right_configuration_id": "SS_GENERIC",
+      "delta_left_minus_right": 0.1031,
+      "delta_ci95": [
+        0.0596,
+        0.1471
+      ],
+      "field_delta_left_minus_right": {
+        "total_price": 0.059,
+        "item_names": 0.141,
+        "menu_items_count": 0.1092
+      },
+      "field_delta_ci95": {
+        "total_price": [
+          0.0139,
+          0.1097
+        ],
+        "item_names": [
+          0.0527,
+          0.2346
+        ],
+        "menu_items_count": [
+          0.0472,
+          0.1742
+        ]
       }
     }
   ],
@@ -257,7 +402,9 @@
           "tp": 94,
           "fp": 5,
           "fn": 1,
-          "receipt_coverage": 1.0421
+          "receipt_coverage": 0.9895,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.675,
@@ -266,7 +413,9 @@
           "tp": 189,
           "fp": 91,
           "fn": 62,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.7789,
@@ -275,7 +424,9 @@
           "tp": 74,
           "fp": 21,
           "fn": 26,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -301,7 +452,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 100,
         "raw_json_compliant_rate": 1.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.8133,
+        "field_f1": {
+          "total_price": 0.9691,
+          "item_names": 0.7119,
+          "menu_items_count": 0.759
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -325,7 +488,9 @@
           "tp": 91,
           "fp": 8,
           "fn": 4,
-          "receipt_coverage": 1.0421
+          "receipt_coverage": 0.9895,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.682,
@@ -334,7 +499,9 @@
           "tp": 178,
           "fp": 83,
           "fn": 73,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.8526,
@@ -343,7 +510,9 @@
           "tp": 81,
           "fp": 14,
           "fn": 19,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -369,7 +538,19 @@
         "parseable_json_payload_rate": 0.99,
         "raw_json_compliant_count": 99,
         "raw_json_compliant_rate": 0.99,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 1,
+        "length_truncation_rate": 0.01
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 99,
+        "overall_f1": 0.8291,
+        "field_f1": {
+          "total_price": 0.943,
+          "item_names": 0.7092,
+          "menu_items_count": 0.8351
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -393,7 +574,9 @@
           "tp": 82,
           "fp": 18,
           "fn": 13,
-          "receipt_coverage": 1.0526
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.6316,
@@ -402,7 +585,9 @@
           "tp": 192,
           "fp": 112,
           "fn": 59,
-          "receipt_coverage": 0.95
+          "receipt_coverage": 0.95,
+          "prediction_rate_all_receipts": 0.95,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.7396,
@@ -411,7 +596,9 @@
           "tp": 71,
           "fp": 25,
           "fn": 29,
-          "receipt_coverage": 0.96
+          "receipt_coverage": 0.96,
+          "prediction_rate_all_receipts": 0.96,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -437,7 +624,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 23,
         "raw_json_compliant_rate": 0.23,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.7525,
+        "field_f1": {
+          "total_price": 0.841,
+          "item_names": 0.6919,
+          "menu_items_count": 0.7245
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -461,7 +660,9 @@
           "tp": 93,
           "fp": 7,
           "fn": 2,
-          "receipt_coverage": 1.0526
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.7415,
@@ -470,7 +671,9 @@
           "tp": 218,
           "fp": 76,
           "fn": 33,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.73,
@@ -479,7 +682,9 @@
           "tp": 73,
           "fp": 27,
           "fn": 27,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -505,7 +710,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 100,
         "raw_json_compliant_rate": 1.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.8279,
+        "field_f1": {
+          "total_price": 0.9538,
+          "item_names": 0.8,
+          "menu_items_count": 0.73
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -529,7 +746,9 @@
           "tp": 77,
           "fp": 4,
           "fn": 18,
-          "receipt_coverage": 0.8526
+          "receipt_coverage": 0.8211,
+          "prediction_rate_all_receipts": 0.81,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.8711,
@@ -538,7 +757,9 @@
           "tp": 169,
           "fp": 25,
           "fn": 82,
-          "receipt_coverage": 0.81
+          "receipt_coverage": 0.81,
+          "prediction_rate_all_receipts": 0.81,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.9259,
@@ -547,7 +768,9 @@
           "tp": 75,
           "fp": 6,
           "fn": 25,
-          "receipt_coverage": 0.81
+          "receipt_coverage": 0.81,
+          "prediction_rate_all_receipts": 0.81,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -573,7 +796,19 @@
         "parseable_json_payload_rate": 0.81,
         "raw_json_compliant_count": 81,
         "raw_json_compliant_rate": 0.81,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 19,
+        "length_truncation_rate": 0.19
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 81,
+        "overall_f1": 0.9272,
+        "field_f1": {
+          "total_price": 0.9686,
+          "item_names": 0.8871,
+          "menu_items_count": 0.9259
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -597,7 +832,9 @@
           "tp": 87,
           "fp": 13,
           "fn": 8,
-          "receipt_coverage": 1.0526
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.7929,
@@ -606,7 +843,9 @@
           "tp": 222,
           "fp": 58,
           "fn": 29,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.79,
@@ -615,7 +854,9 @@
           "tp": 79,
           "fp": 21,
           "fn": 21,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -641,7 +882,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 0,
         "raw_json_compliant_rate": 0.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.8395,
+        "field_f1": {
+          "total_price": 0.8923,
+          "item_names": 0.8362,
+          "menu_items_count": 0.79
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -665,7 +918,9 @@
           "tp": 87,
           "fp": 13,
           "fn": 8,
-          "receipt_coverage": 1.0526
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.6645,
@@ -674,7 +929,9 @@
           "tp": 200,
           "fp": 101,
           "fn": 51,
-          "receipt_coverage": 0.99
+          "receipt_coverage": 0.99,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.7172,
@@ -683,7 +940,9 @@
           "tp": 71,
           "fp": 28,
           "fn": 29,
-          "receipt_coverage": 0.99
+          "receipt_coverage": 0.99,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -709,7 +968,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 100,
         "raw_json_compliant_rate": 1.0,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.7768,
+        "field_f1": {
+          "total_price": 0.8923,
+          "item_names": 0.7246,
+          "menu_items_count": 0.7136
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -733,7 +1004,9 @@
           "tp": 83,
           "fp": 16,
           "fn": 12,
-          "receipt_coverage": 1.0421
+          "receipt_coverage": 0.9895,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.7418,
@@ -742,7 +1015,9 @@
           "tp": 204,
           "fp": 71,
           "fn": 47,
-          "receipt_coverage": 0.99
+          "receipt_coverage": 0.99,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.8283,
@@ -751,7 +1026,9 @@
           "tp": 82,
           "fp": 17,
           "fn": 18,
-          "receipt_coverage": 0.99
+          "receipt_coverage": 0.99,
+          "prediction_rate_all_receipts": 0.99,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -777,7 +1054,19 @@
         "parseable_json_payload_rate": 0.99,
         "raw_json_compliant_count": 99,
         "raw_json_compliant_rate": 0.99,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 1,
+        "length_truncation_rate": 0.01
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 99,
+        "overall_f1": 0.8218,
+        "field_f1": {
+          "total_price": 0.8601,
+          "item_names": 0.7771,
+          "menu_items_count": 0.8283
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     },
     {
@@ -801,7 +1090,9 @@
           "tp": 65,
           "fp": 35,
           "fn": 30,
-          "receipt_coverage": 1.0526
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 0.95
         },
         "item_names": {
           "precision": 0.701,
@@ -810,7 +1101,9 @@
           "tp": 204,
           "fp": 87,
           "fn": 47,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         },
         "menu_items_count": {
           "precision": 0.79,
@@ -819,7 +1112,9 @@
           "tp": 79,
           "fp": 21,
           "fn": 21,
-          "receipt_coverage": 1.0
+          "receipt_coverage": 1.0,
+          "prediction_rate_all_receipts": 1.0,
+          "ground_truth_annotation_rate": 1.0
         }
       },
       "overall_f1_ci95": [
@@ -845,7 +1140,19 @@
         "parseable_json_payload_rate": 1.0,
         "raw_json_compliant_count": 88,
         "raw_json_compliant_rate": 0.88,
-        "inference_error_count": 0
+        "inference_error_count": 0,
+        "length_truncation_count": 0,
+        "length_truncation_rate": 0.0
+      },
+      "conditional_semantic_diagnostics": {
+        "n_parseable": 100,
+        "overall_f1": 0.7365,
+        "field_f1": {
+          "total_price": 0.6667,
+          "item_names": 0.7528,
+          "menu_items_count": 0.79
+        },
+        "interpretation": "Diagnostic score conditioned on parseable outputs; not the primary end-to-end score."
       }
     }
   ],

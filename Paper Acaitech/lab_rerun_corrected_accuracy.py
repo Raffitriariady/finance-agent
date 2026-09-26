@@ -63,6 +63,7 @@ SUMMARY_FILE = OUTPUT_DIR / "accuracy_summary.json"
 SINGLE_STAGE_FILE = OUTPUT_DIR / "single_stage_metrics.json"
 TWO_STAGE_FILE = OUTPUT_DIR / "two_stage_metrics.json"
 DELTA_FILE = OUTPUT_DIR / "paired_stage2_deltas.json"
+SINGLE_COMPARISON_FILE = OUTPUT_DIR / "paired_single_stage_comparisons.json"
 
 STRICT_STAGE1_PROMPT = (
     "Extract the receipt from the image into a structured JSON. "
@@ -481,7 +482,14 @@ def counts_to_metrics(tp: int, fp: int, fn: int) -> dict:
 def evaluate_records(records: list[dict], sample_indices=None) -> dict:
     selected = records if sample_indices is None else [records[index] for index in sample_indices]
     counts = {field: [0, 0, 0] for field in FIELDS}
-    coverage = {field: [0, 0] for field in FIELDS}
+    coverage = {
+        field: {
+            "predicted_all": 0,
+            "predicted_with_ground_truth": 0,
+            "ground_truth": 0,
+        }
+        for field in FIELDS
+    }
 
     for record in selected:
         predicted = record["predicted"]
@@ -509,26 +517,42 @@ def evaluate_records(records: list[dict], sample_indices=None) -> dict:
             counts[field][1] += fp
             counts[field][2] += fn
 
-        coverage["total_price"][0] += int(bool(normalize_price(predicted.get("total_price"))))
-        coverage["total_price"][1] += int(bool(normalize_price(ground_truth.get("total_price"))))
-        coverage["menu_items_count"][0] += int(
-            bool(normalize_count(predicted.get("menu_items_count")))
-        )
-        coverage["menu_items_count"][1] += int(
-            bool(normalize_count(ground_truth.get("menu_items_count")))
-        )
-        coverage["item_names"][0] += int(
-            any(normalize_name(value) for value in predicted.get("item_names", []))
-        )
-        coverage["item_names"][1] += int(
-            any(normalize_name(value) for value in ground_truth.get("item_names", []))
-        )
+        presence = {
+            "total_price": (
+                bool(normalize_price(predicted.get("total_price"))),
+                bool(normalize_price(ground_truth.get("total_price"))),
+            ),
+            "item_names": (
+                any(normalize_name(value) for value in predicted.get("item_names", [])),
+                any(normalize_name(value) for value in ground_truth.get("item_names", [])),
+            ),
+            "menu_items_count": (
+                bool(normalize_count(predicted.get("menu_items_count"))),
+                bool(normalize_count(ground_truth.get("menu_items_count"))),
+            ),
+        }
+        for field, (predicted_present, ground_truth_present) in presence.items():
+            coverage[field]["predicted_all"] += int(predicted_present)
+            coverage[field]["ground_truth"] += int(ground_truth_present)
+            coverage[field]["predicted_with_ground_truth"] += int(
+                predicted_present and ground_truth_present
+            )
 
     field_metrics = {}
     for field in FIELDS:
         metrics = counts_to_metrics(*counts[field])
-        gt_present = coverage[field][1]
-        metrics["receipt_coverage"] = coverage[field][0] / gt_present if gt_present else 0.0
+        gt_present = coverage[field]["ground_truth"]
+        metrics["receipt_coverage"] = (
+            coverage[field]["predicted_with_ground_truth"] / gt_present
+            if gt_present else 0.0
+        )
+        metrics["prediction_rate_all_receipts"] = (
+            coverage[field]["predicted_all"] / len(selected)
+            if selected else 0.0
+        )
+        metrics["ground_truth_annotation_rate"] = (
+            gt_present / len(selected) if selected else 0.0
+        )
         field_metrics[field] = metrics
 
     macro_precision = float(np.mean([field_metrics[field]["precision"] for field in FIELDS]))
@@ -883,6 +907,7 @@ def build_two_stage_eval_records(
             "ground_truth": ground_truth_map[image_idx],
             "predicted": predicted,
             "parser_diagnostics": diagnostics,
+            "response_metadata": record.get("response_metadata", {}),
             "error": record.get("error"),
         }
 
@@ -909,12 +934,44 @@ def format_diagnostics(records: list[dict]) -> dict:
         for record in records
     )
     errors = sum(int(bool(record.get("error"))) for record in records)
+    length_truncations = sum(
+        int(record.get("response_metadata", {}).get("done_reason") == "length")
+        for record in records
+    )
     return {
         "parseable_json_payload_count": payloads,
         "parseable_json_payload_rate": payloads / total if total else 0.0,
         "raw_json_compliant_count": raw_compliant,
         "raw_json_compliant_rate": raw_compliant / total if total else 0.0,
         "inference_error_count": errors,
+        "length_truncation_count": length_truncations,
+        "length_truncation_rate": length_truncations / total if total else 0.0,
+    }
+
+
+def conditional_semantic_diagnostics(records: list[dict]) -> dict:
+    parseable_records = [
+        record for record in records
+        if record["parser_diagnostics"].get("json_payload_parseable", False)
+    ]
+    if not parseable_records:
+        return {
+            "n_parseable": 0,
+            "overall_f1": None,
+            "field_f1": {field: None for field in FIELDS},
+        }
+    metrics = evaluate_records(parseable_records)
+    return {
+        "n_parseable": len(parseable_records),
+        "overall_f1": metrics["overall"]["f1"],
+        "field_f1": {
+            field: metrics["fields"][field]["f1"]
+            for field in FIELDS
+        },
+        "interpretation": (
+            "Diagnostic score conditioned on parseable outputs; "
+            "not the primary end-to-end score."
+        ),
     }
 
 
@@ -941,6 +998,7 @@ def evaluate_all(
             **metrics,
             **ci,
             "format_diagnostics": format_diagnostics(records),
+            "conditional_semantic_diagnostics": conditional_semantic_diagnostics(records),
         }
         single_results.append(rounded(result))
         single_result_map[single_stage_id] = result
@@ -961,9 +1019,53 @@ def evaluate_all(
             **metrics,
             **ci,
             "format_diagnostics": format_diagnostics(records),
+            "conditional_semantic_diagnostics": conditional_semantic_diagnostics(records),
         }
         two_stage_results.append(rounded(result))
         two_result_map[pipeline_id] = result
+
+    single_comparison_specs = [
+        ("FT_MINUS_BASE", "SS_FINETUNED", "SS_BASE"),
+        ("GENERIC_MINUS_BASE", "SS_GENERIC", "SS_BASE"),
+        ("FT_MINUS_GENERIC", "SS_FINETUNED", "SS_GENERIC"),
+    ]
+    single_stage_comparisons = []
+    for comparison_id, left_id, right_id in single_comparison_specs:
+        overall_deltas = []
+        field_deltas = {field: [] for field in FIELDS}
+        for indices in bootstrap_indices:
+            left_boot = evaluate_records(single_records[left_id], indices)
+            right_boot = evaluate_records(single_records[right_id], indices)
+            overall_deltas.append(
+                left_boot["overall"]["f1"] - right_boot["overall"]["f1"]
+            )
+            for field in FIELDS:
+                field_deltas[field].append(
+                    left_boot["fields"][field]["f1"]
+                    - right_boot["fields"][field]["f1"]
+                )
+
+        single_stage_comparisons.append(rounded({
+            "comparison_id": comparison_id,
+            "left_configuration_id": left_id,
+            "right_configuration_id": right_id,
+            "delta_left_minus_right": (
+                single_result_map[left_id]["overall"]["f1"]
+                - single_result_map[right_id]["overall"]["f1"]
+            ),
+            "delta_ci95": percentile_ci(overall_deltas),
+            "field_delta_left_minus_right": {
+                field: (
+                    single_result_map[left_id]["fields"][field]["f1"]
+                    - single_result_map[right_id]["fields"][field]["f1"]
+                )
+                for field in FIELDS
+            },
+            "field_delta_ci95": {
+                field: percentile_ci(field_deltas[field])
+                for field in FIELDS
+            },
+        }))
 
     delta_results = []
     for pipeline in PIPELINES:
@@ -1008,6 +1110,7 @@ def evaluate_all(
 
     provenance = {
         "protocol_version": PROTOCOL_VERSION,
+        "scoring_revision": 2,
         "generated_at_utc": utc_now(),
         "dataset": HF_DATASET_NAME,
         "dataset_split": HF_DATASET_SPLIT,
@@ -1029,23 +1132,36 @@ def evaluate_all(
             for config_id, config in STAGE1_CONFIGS.items()
         },
         "raw_progress_sha256": sha256_file(RAW_PROGRESS_FILE),
+        "scoring_script_sha256": sha256_file(Path(__file__).resolve()),
     }
 
     write_json(SINGLE_STAGE_FILE, single_results)
     write_json(TWO_STAGE_FILE, two_stage_results)
     write_json(DELTA_FILE, delta_results)
+    write_json(SINGLE_COMPARISON_FILE, single_stage_comparisons)
     summary = {
         "provenance": provenance,
         "single_stage": single_results,
+        "paired_single_stage_comparisons": single_stage_comparisons,
         "two_stage": two_stage_results,
         "paired_stage2_deltas": delta_results,
     }
     write_json(SUMMARY_FILE, summary)
-    print_results(single_results, two_stage_results, delta_results)
+    print_results(
+        single_results,
+        single_stage_comparisons,
+        two_stage_results,
+        delta_results,
+    )
     return summary
 
 
-def print_results(single_results: list[dict], two_results: list[dict], deltas: list[dict]) -> None:
+def print_results(
+    single_results: list[dict],
+    single_comparisons: list[dict],
+    two_results: list[dict],
+    deltas: list[dict],
+) -> None:
     print("\nCORRECTED SINGLE-STAGE METRICS")
     print("ID              Overall F1   95% CI              Total     Names     Count")
     for result in single_results:
@@ -1058,6 +1174,16 @@ def print_results(single_results: list[dict], two_results: list[dict], deltas: l
             f"{fields['total_price']['f1']:.4f}    "
             f"{fields['item_names']['f1']:.4f}    "
             f"{fields['menu_items_count']['f1']:.4f}"
+        )
+
+    print("\nPAIRED SINGLE-STAGE COMPARISONS")
+    print("Comparison          Delta      95% paired CI")
+    for result in single_comparisons:
+        ci = result["delta_ci95"]
+        print(
+            f"{result['comparison_id']:<19} "
+            f"{result['delta_left_minus_right']:+.4f}    "
+            f"[{ci[0]:+.4f}, {ci[1]:+.4f}]"
         )
 
     print("\nCORRECTED TWO-STAGE METRICS")
