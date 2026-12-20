@@ -1,10 +1,36 @@
+# Local configuration, credentials and runtime data
 .env
-database/finance.db
+.env.*
+!.env.example
+!.env.lab.example
+credentials.json
+lab_models.json
+models.json
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite*
 exports/
+temp_photos/
+logs/
+lab_bot_results/
+
+# Research, thesis, and local input/output artifacts
+/Paper Acaitech/
+/skripsi/
+/eval_results/
+/datasets_cache/
+/test_images/
+/TEMPLATE_HASIL_UJI_FINANCE_BOT.csv
+/LAPORAN_TEKNIS_FINANCE_BOT_V2.md
+hf_cache/
+*.gguf
+
+# Local environments and generated files
+venv/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
 .DS_Store
-credentials.json
-temp_photos/
-hf_cache/ 

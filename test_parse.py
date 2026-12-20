@@ -1,22 +1,18 @@
-import sys, os
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tools.parse_text import proses_teks_pengeluaran, format_konfirmasi
+"""Optional, live smoke check for the legacy Ollama parser."""
 
-teks = "beli bakso 15rb dan ojek 8rb"
-print("Input :", teks)
-print("Proses... (tunggu sebentar)")
 
-hasil = proses_teks_pengeluaran(teks)
+def main():
+    from tools.parse_text import format_konfirmasi, proses_teks_pengeluaran
 
-if hasil.get("error"):
-    print("ERROR:", hasil["error"])
-else:
-    print("Berhasil! Jumlah transaksi:", len(hasil["transaksi"]))
-    for t in hasil["transaksi"]:
-        print(f"  - {t['nama']}  Rp {t['total']:,.0f}  [{t['kategori_saran']}]")
-    print("Total: Rp", f"{hasil['total_keseluruhan']:,.0f}")
-    print()
-    print("=== Pesan ke Telegram ===")
+    teks = "beli bakso 15rb dan ojek 8rb"
+    print("Input:", teks)
+    hasil = proses_teks_pengeluaran(teks)
+    if hasil.get("error"):
+        print("ERROR:", hasil["error"])
+        return 1
     print(format_konfirmasi(hasil))
+    return 0
 
-print("Selesai.")
+
+if __name__ == "__main__":
+    raise SystemExit(main())

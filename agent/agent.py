@@ -3,7 +3,7 @@
 agent/agent.py
 ─────────────────────────────────────────────────────────
 Implementasi utama ReAct Agent (Reasoning & Acting)
-menggunakan LLM teks lokal via Ollama.
+menggunakan LLM teks lokal (llama-server; Ollama untuk profil legacy).
 ─────────────────────────────────────────────────────────
 """
 
@@ -11,8 +11,9 @@ import os
 import sys
 import json
 import re
-import ollama
-from typing import Dict, Any, List, Tuple, Optional
+import logging
+from time import perf_counter
+from typing import Dict, List, Tuple, Optional
 
 from dotenv import load_dotenv
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,16 +21,36 @@ load_dotenv(override=True)
 
 if __package__ or "." in __name__:
     from . import tools as agent_tools
-    from .prompts import SYSTEM_PROMPT, TOOL_PROMPT
+    from .bot_prompts import SYSTEM_PROMPT, TOOL_PROMPT
 else:
     import tools as agent_tools
-    from prompts import SYSTEM_PROMPT, TOOL_PROMPT
-from tools.metrics import catat_performa_llm
+    from bot_prompts import SYSTEM_PROMPT, TOOL_PROMPT
+from tools.expense_validation import rupiah
+from tools import model_client
 
 
 # ── KONFIGURASI ───────────────────────────────────────────────
-TEXT_MODEL = os.getenv("OLLAMA_TEXT_MODEL", "hf.co/Qwen/Qwen2.5-3B-Instruct-GGUF:Q4_K_M")
 MAX_ITERASI = 5  # batas maksimal loop THOUGHT-ACTION-OBSERVATION
+logger = logging.getLogger(__name__)
+
+
+def _react_chat(**kwargs):
+    """Bound a ReAct request as well as the dedicated extraction requests."""
+    started = perf_counter()
+    try:
+        return model_client.chat(role="text", **kwargs)
+    finally:
+        logger.info("react_model_request wall_seconds=%.6f", perf_counter() - started)
+
+
+def _periode_pesan(text):
+    for phrase, period in (("minggu lalu", "minggu_lalu"), ("bulan lalu", "bulan_lalu"),
+                           ("hari ini", "hari_ini"), ("harian", "hari_ini"), ("kemarin", "kemarin"),
+                           ("minggu ini", "minggu_ini"), ("mingguan", "minggu_ini"), ("semua", "semua")):
+        if phrase in text:
+            return period
+    month = re.search(r"\b(\d{4}-(?:0[1-9]|1[0-2]))\b", text)
+    return month.group(1) if month else "bulan_ini"
 
 
 def _parse_react_response(teks: str) -> Tuple[Optional[str], Optional[dict], Optional[str]]:
@@ -106,6 +127,9 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
     Returns:
         Respon final berupa string teks untuk dikirim kembali to user.
     """
+    # Identity is supplied by the application, never inferred by the model.
+    from tools.expense_service import current_context
+    current_context()
     # ── DETEKSI OTOMATIS TRANSAKSI PENCATATAN ──────────────────
     # Agar tidak melewati loop ReAct (yang rawan dilewati/halusinasi oleh model kecil 3B),
     # kita cek apakah pesan mengandung indikasi pertanyaan atau perintah non-pencatatan.
@@ -122,15 +146,7 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
     # ── DETEKSI PERINTAH RIWAYAT ──────────────────────────────
     if any(w in pesan_lower for w in ["riwayat", "transaksi terakhir", "daftar pengeluaran", "daftar transaksi"]) and not any(w in pesan_lower for w in ["hapus", "delete", "clear", "bersihkan"]):
         # Tentukan periode berdasarkan kata kunci
-        periode = "bulan_ini"
-        if "hari ini" in pesan_lower:
-            periode = "hari_ini"
-        elif "kemarin" in pesan_lower:
-            periode = "kemarin"
-        elif "minggu ini" in pesan_lower:
-            periode = "minggu_ini"
-        elif "semua" in pesan_lower:
-            periode = "semua"
+        periode = _periode_pesan(pesan_lower)
             
         # Cari filter kategori jika ada
         kategori_valid = [
@@ -163,17 +179,17 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
         try:
             items = json.loads(hasil_raw)
             if not items:
-                msg_kategori = f" untuk kategori *{filter_kategori}*" if filter_kategori else ""
-                return f"Belum ada transaksi pada periode *{periode.replace('_', ' ').title()}*{msg_kategori}."
+                msg_kategori = f" untuk kategori {filter_kategori}" if filter_kategori else ""
+                return f"Belum ada transaksi pada periode {periode.replace('_', ' ').title()}{msg_kategori}."
                 
             baris = []
             for t in items:
                 merchant_str = f" [{t['merchant']}]" if t.get('merchant') else ""
-                baris.append(f"• *{t['tanggal']}* - {t['nama']} - Rp {t['total']:,.0f} ({t['kategori']}){merchant_str}")
+                baris.append(f"• [{t['id']}] {t['tanggal']} - {t['nama']} - {rupiah(t['total_minor'])} ({t['kategori']}){merchant_str}")
                 
-            header = f"📁 *Riwayat Transaksi ({periode.replace('_', ' ').title()}):*\n\n"
+            header = f"📁 Riwayat Transaksi ({periode.replace('_', ' ').title()}):\n\n"
             if filter_kategori:
-                header = f"📁 *Riwayat Transaksi Kategori {filter_kategori} ({periode.replace('_', ' ').title()}):*\n\n"
+                header = f"📁 Riwayat Transaksi Kategori {filter_kategori} ({periode.replace('_', ' ').title()}):\n\n"
             return header + "\n".join(baris)
         except Exception as e:
             print(f"[AGENT] Error formatting riwayat bypass: {e}")
@@ -182,25 +198,19 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
     # ── DETEKSI PERINTAH LAPORAN ──────────────────────────────
     if any(w in pesan_lower for w in ["laporan", "summary", "ringkasan keuangan"]):
         # Tentukan periode berdasarkan kata kunci
-        periode = "bulan_ini"
-        if "hari ini" in pesan_lower or "harian" in pesan_lower:
-            periode = "hari_ini"
-        elif "minggu ini" in pesan_lower or "mingguan" in pesan_lower:
-            periode = "minggu_ini"
+        periode = _periode_pesan(pesan_lower)
             
         print(f"[AGENT] Memicu buat laporan langsung (bypass ReAct loop). Periode: {periode}")
         return agent_tools.tool_buat_laporan(periode=periode, format="singkat")
 
     if not is_tanya:
-        from tools import parse_text
-        hasil_parse = parse_text.proses_teks_pengeluaran(pesan_user)
-        if not hasil_parse.get("error") and hasil_parse.get("transaksi"):
-            print("[AGENT] Memicu pencatatan langsung (bypass ReAct loop)")
-            return agent_tools.tool_catat_pengeluaran(
-                items=hasil_parse.get("transaksi"),
-                tanggal=hasil_parse.get("tanggal"),
-                sumber="teks"
-            )
+        # The direct route uses the same pending-draft boundary as ReAct.
+        try:
+            return agent_tools.tool_catat_pengeluaran_dari_teks(pesan_user)
+        except ValueError as exc:
+            return str(exc)
+        except Exception:
+            return "Parser pengeluaran belum dapat digunakan. Periksa layanan/model lokal lalu coba lagi."
 
     # 1. Bangun prompt sistem dasar (Aturan kepribadian + Aturan tools)
     prompt_sistem = f"{SYSTEM_PROMPT}\n\n{TOOL_PROMPT}"
@@ -215,27 +225,25 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
     # Tambahkan pesan user saat ini
     messages.append({"role": "user", "content": pesan_user})
     
-    print(f"\n[AGENT] Menerima pesan: '{pesan_user}'")
+    print("[AGENT] Memproses permintaan pengguna.")
     
     for i in range(MAX_ITERASI):
         try:
             print(f"[AGENT] Iterasi {i+1} - Memanggil LLM...")
             # Panggil LLM Teks dengan stop token untuk mencegah halusinasi Observation/Response di satu turn
-            response = ollama.chat(
-                model=TEXT_MODEL, 
+            response = _react_chat(
+                model=model_client.model_name("text"),
                 messages=messages,
                 options={
                     "num_ctx": 4096,
                     "num_predict": 1024,
                     "stop": ["OBSERVATION:", "Observation:", "Observe:", "Observasi:"],
-                    "temperature": 0.1  # Gunakan temperature rendah agar patuh format
+                    "temperature": 0,
+                    "seed": 42,
                 }
             )
-            try:
-                catat_performa_llm(TEXT_MODEL, response)
-            except Exception as me:
-                print(f"[METRICS] Gagal mencatat: {me}")
-            output_llm = response.message.content.strip()
+            output_llm = (response["message"]["content"] if isinstance(response, dict)
+                          else response.message.content).strip()
             
             # Truncate jika model mengabaikan stop token dan berhalusinasi Observation sendiri
             for marker in ["OBSERVATION:", "Observation:", "Observe:", "Observasi:"]:
@@ -243,7 +251,7 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                     output_llm = output_llm.split(marker)[0].strip()
                     break
             
-            print(f"[AGENT] Output LLM (Bersih):\n{output_llm}\n")
+            # Do not print user messages, financial records, or raw model output.
             
             # Tambahkan respons asisten ke history agar model mengingat apa yang sudah dipikirkan
             messages.append({"role": "assistant", "content": output_llm})
@@ -253,16 +261,15 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
             
             # Jika LLM memutuskan untuk menjalankan action (Tool)
             if action and action in agent_tools.MAP_TOOLS:
-                print(f"[AGENT] Menjalankan Tool: {action} dengan params: {params}")
+                print(f"[AGENT] Menjalankan Tool: {action}")
                 
                 # Eksekusi tool
                 hasil_tool = agent_tools.jalankan_tool(action, params or {})
-                print(f"[AGENT] Hasil Tool (Observation): {hasil_tool[:200]}...")
                 
-                # JIKA tool pencatatan berhasil dijalankan di dalam ReAct loop,
-                # kembalikan langsung hasilnya (tidak perlu memanggil LLM lagi untuk konfirmasi)
+                # A recording tool only stages a draft; return its exact preview
+                # without asking the model to claim the expense was committed.
                 if action in ["catat_pengeluaran", "catat_pengeluaran_dari_teks"]:
-                    print(f"[AGENT] Tool pencatatan selesai. Mengembalikan hasil langsung (shortcut).")
+                    print("[AGENT] Draf pencatatan dikembalikan ke aplikasi untuk konfirmasi.")
                     return hasil_tool
                 
                 # Tambahkan observasi sebagai pesan user di history
@@ -274,10 +281,10 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
             # Jika LLM memberikan respon final ke user atau memanggil aksi tidak dikenal (seperti "ACTION: Tidak perlu tool")
             else:
                 if response_final and response_final.strip():
-                    print(f"[AGENT] Menyelesaikan tugas. Respons final ditemukan.")
+                    print("[AGENT] Menyelesaikan tugas. Respons final ditemukan.")
                     return response_final
                 
-                print(f"[AGENT] Menyelesaikan tugas. Aksi tidak dikenal atau tidak memanggil tool.")
+                print("[AGENT] Menyelesaikan tugas. Aksi tidak dikenal atau tidak memanggil tool.")
                 # Bersihkan teks dari format THOUGHT, ACTION, PARAMS jika ada, untuk dijadikan respons final
                 cleaned = output_llm
                 cleaned = re.sub(r"THOUGHT:\s*", "", cleaned, flags=re.IGNORECASE)
@@ -293,8 +300,8 @@ def jalankan_agent(pesan_user: str, riwayat_percakapan: List[Dict[str, str]] = N
                 return cleaned
                 
         except Exception as e:
-            print(f"[AGENT] ERROR: {e}")
-            return f"Maaf ya, otakku agak lemot hari ini karena error: {e}"
+            print(f"[AGENT] ERROR: {type(e).__name__}")
+            return "Permintaan belum dapat diproses. Periksa layanan/model lokal lalu coba lagi."
             
     print(f"[AGENT] WARNING: Mencapai batas iterasi ({MAX_ITERASI}).")
     return "Maaf, aku butuh waktu lebih lama untuk memproses permintaanmu. Coba tanyakan lagi secara lebih sederhana ya!"
@@ -310,7 +317,7 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
         
     print("=== Test ReAct Agent Loop ===\n")
-    print(f"Model: {TEXT_MODEL}\n")
+    print(f"Model: {model_client.model_name('text')}\n")
     
     # Test case 1: Pencatatan (Teks Natural)
     # Ini akan memicu:

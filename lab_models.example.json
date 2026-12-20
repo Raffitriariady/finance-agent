@@ -1,0 +1,25 @@
+{
+  "server_exe": "D:/RAGAS/llama-b12774-bin-win-cuda-12.4-x64/llama-server.exe",
+  "server_sha256": "e5c47db6b4fe11fab4892da887d77afe358e1b3f90f0425307972d4711ab6da3",
+  "expected_build": 12774,
+  "expected_commit": "171527522",
+  "device": "CUDA0",
+  "models": {
+    "vision": {
+      "alias": "FT",
+      "repo": "ratlinghitman/qwen3vl-4b-receipt-extraction-gguf",
+      "revision": "235ce82469ed1e035171b1191661b3b34f70a7c5",
+      "path": "D:/HF_CACHE/hub/models--ratlinghitman--qwen3vl-4b-receipt-extraction-gguf/snapshots/235ce82469ed1e035171b1191661b3b34f70a7c5/qwen3vl-4b-r16-LT-px1600-checkpoint-900-Q4_K_M.gguf",
+      "sha256": "0cbec80fef3f4653846a27e932cdf1838b4b23f57ac9ecad8377062d4f3d007b",
+      "mmproj": "D:/HF_CACHE/hub/models--ratlinghitman--qwen3vl-4b-receipt-extraction-gguf/snapshots/235ce82469ed1e035171b1191661b3b34f70a7c5/mmproj-qwen3vl-4b-r16-LT-px1600-checkpoint-900-f16.gguf",
+      "mmproj_sha256": "b7816c28adacd600af5f7422b9aa3edf4af19aebac51f1880a39b2e30760a9eb"
+    },
+    "text": {
+      "alias": "Q",
+      "repo": "unsloth/Qwen3.5-4B-GGUF",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "path": "D:/HF_CACHE/hub/models--unsloth--Qwen3.5-4B-GGUF/snapshots/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    }
+  }
+}
