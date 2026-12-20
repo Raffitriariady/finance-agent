@@ -1,15 +1,25 @@
 # Finance-Bot — demo percakapan lokal
 
-Aplikasi mandiri **3.1.0-demo**, terpisah dari kode root versi lama dan artefak
+Aplikasi mandiri **3.2.0-demo**, terpisah dari kode root versi lama dan artefak
 penelitian. Folder ini dapat disalin sendiri ke PC lab. Tidak memerlukan folder
 skripsi/paper, dataset, Ollama, Google Sheets, atau server/cloud model berbayar.
 **Internet tetap diperlukan untuk Telegram** dan instalasi dependensi awal.
 
 ## Yang berubah
 
+- Riwayat dan pertanyaan total yang jelas langsung membaca catatan, tanpa
+  menunggu antrean model. Pesan pencatatan yang jelas masuk ke parser tanpa
+  panggilan pemilihan aksi; Simpan tetap membutuhkan konfirmasi.
 - Kalau habis meminta “cek riwayat minggu ini”, lanjut “kalau minggu kemarin?”
   untuk melihat riwayat minggu lalu. Bisa juga “cari transaksi kopi” untuk
   mencari di nama transaksi, toko, dan item struk, lalu “detail transaksi #3”.
+- Dari hasil pencarian, “lihat yang kedua” membuka baris kedua yang tadi
+  ditampilkan. Setelah membuka transaksi, “ganti kategori ke makanan”
+  menampilkan pratinjau perubahan untuk catatan itu. “Hapus yang tadi”
+  tetap memerlukan konfirmasi penghapusan.
+- “Set budget makan Rp500 ribu” menetapkan batas bulanan. “Sisa budget makan
+  berapa?” membandingkannya dengan pengeluaran kategori tersebut yang sudah
+  disimpan bulan ini. Budget hanya acuan; pencatatan tidak diblokir.
 - Untuk merapikan catatan, bilang “hapus transaksi #3”, “hapus transaksi
   terbaru”, “hapus riwayat minggu lalu”, atau “hapus semua riwayat”. FinBot
   menampilkan cakupan, jumlah, dan total sebelum menghapus. Tekan **Hapus**
@@ -27,7 +37,10 @@ skripsi/paper, dataset, Ollama, Google Sheets, atau server/cloud model berbayar.
   menghitung data milik akun. Qwen menyusun kalimat dengan penanda fakta; Python
   menyisipkan nominal, jumlah transaksi, dan periode dari tool. Total disampaikan dulu;
   lanjutkan “boleh lihat rinciannya?” atau “rincian per kategori” bila diperlukan.
-- SQLite hanya menyimpan filter percakapan. Untuk menghindari perkenalan berulang,
+- SQLite menyimpan filter percakapan dan ID transaksi yang baru ditampilkan,
+  tanpa menyimpan teks percakapan atau total. Rujukan kedaluwarsa bersama
+  konteks; memilih kategori atau menghapus selalu memeriksa akun dan ID.
+  Untuk menghindari perkenalan berulang,
   sampai tiga giliran obrolan ringan per akun digunakan dari memori sementara.
   Cache dibatasi, kedaluwarsa (default 30 menit), dan hilang saat proses restart.
   `/reset_konteks` mengosongkan konteks tanpa menghapus transaksi.
@@ -44,7 +57,14 @@ skripsi/paper, dataset, Ollama, Google Sheets, atau server/cloud model berbayar.
   Satu baris berisi 2 pcs tetap satu baris dengan qty 2. Duplikat tetap ada.
 - Kalau total akhir tidak terbaca tetapi subtotal dan penyesuaiannya cukup
   jelas, FinBot menunjukkan **Total perkiraan**. Contoh: Rp82.313 + pajak
-  Rp8.231 → Rp90.544. Periksa nominalnya sebelum menekan Simpan.
+  Rp8.231 → Rp90.544. Jika subtotal hilang, FinBot dapat menjumlahkan baris
+  yang terbaca ketika dasar biaya cukup jelas. Terapkan **Simpan perkiraan**
+  hanya setelah memeriksanya.
+- Kalau angkanya belum cukup, rincian tetap ada dalam draf. **Baca ulang**
+  meminta SS-FT membaca bagian bawah foto yang sama; jika foto terpotong,
+  kirim foto sambungan dengan caption **`bagian bawah struk`**. Kalau tahu
+  nominal yang benar, balas “totalnya Rp90.544”. Nominal pengguna ditampilkan
+  terpisah dari total yang tercetak; perubahan menampilkan tombol Simpan baru.
 - `/pengaturan`: **Satu tahap** (default) atau **Dua tahap**, disimpan per akun dan
   persisten setelah restart. Perubahan berlaku pada foto berikutnya, bukan draf aktif.
 - Tahap kedua Qwen hanya menyarankan label/kategori per indeks. Nominal, qty,
@@ -108,7 +128,8 @@ mengatur residensi model atau penelitian lain pada GPU yang sama.
 dan salin isinya ke folder demo yang sama, dengan mengganti file kode yang lama.
 Paket tidak berisi `.env`, `models.json`, atau `data/`, sehingga pengaturan dan
 catatan demo tetap ada. Jika kedua llama-server yang sama masih siap, cukup ulangi
-preflight dan jalankan kembali `main.py`. Cek log startup menunjukkan `3.1.0-demo`.
+preflight dan jalankan kembali `main.py`. Cek log startup menunjukkan `3.2.0-demo`.
+Database demo yang sudah ada bisa dipakai langsung.
 
 **Untuk pemasangan pertama, gunakan folder baru**, misalnya `D:\FinanceBotDemo`, dengan `main.py` langsung di
 dalamnya. Jangan menimpa deployment 7 Desember atau database lama.
@@ -249,13 +270,16 @@ mengonfirmasi transaksi, mengganti user_id, atau memilih path ekspor.
   ditampilkan bila berubah. Pengguna dapat membatalkan atau memilih kategori draf.
 - Mode aplikasi dua tahap ini **bukan FT-Q pada eksperimen**. Durasi dan kualitas
   demo tidak boleh diberi label hasil benchmark/akurasi skripsi.
-- Satu foto satu struk; Telegram bisa mengompresi foto. Dokumen/PDF, editor qty/
-  nominal per item, multi-struk dan deteksi universal gambar bukan struk belum tersedia.
+- Kirim satu struk per foto; Telegram bisa mengompresi foto. Foto tambahan
+  dengan caption `bagian bawah struk` hanya melengkapi draf yang sedang aktif.
+  Dokumen/PDF, edit qty/nominal per item, dan multi-struk belum tersedia.
 
 ## Privasi dan status
 
-Foto diproses di memori. Respons asli dan metadata dapat disimpan di payload
-transaksi/draf lokal untuk keterlacakan. SQLite tidak dienkripsi aplikasi; lindungi
+Foto diproses di memori. ID berkas Telegram dapat tersimpan pada draf aktif
+agar foto bisa dibaca ulang; ID itu tidak disalin ke riwayat saat disimpan.
+Respons asli dan metadata dapat disimpan di payload transaksi/draf lokal
+untuk keterlacakan. SQLite tidak dienkripsi aplikasi; lindungi
 PC dan backup. Jangan kirim `.env`, token, database atau log server mentah ke
 ChatGPT/GitHub. Logging aplikasi hanya nama operasi, kelas error dan durasi, bukan
 isi transaksi atau URL Telegram bertoken.
@@ -266,7 +290,7 @@ bukan bukti bahwa percakapan/model nyata sudah berhasil pada setiap skenario.
 ## Membuat paket bersih
 
 ```powershell
-python -B package.py --output releases/finance_bot_demo_20261219_v310.zip
+python -B package.py --output releases/finance_bot_demo_20261220_v320.zip
 ```
 
 ZIP berisi kode, tes sintetis, dokumen dan template konfigurasi melalui allowlist.

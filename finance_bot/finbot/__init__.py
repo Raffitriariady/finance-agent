@@ -1,3 +1,3 @@
 """Standalone local Finance-Bot. Importing this package performs no I/O."""
 
-VERSION = "3.1.0-demo"
+VERSION = "3.2.0-demo"

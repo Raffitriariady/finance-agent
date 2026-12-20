@@ -173,6 +173,27 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(result["validasi"]["total_kalkulasi_minor"], 9054400)
         self.assertEqual(single.call_args, two_stage.call_args_list[0])
 
+    def test_missing_subtotal_sums_many_lines_with_known_tax_without_inventing_data(self):
+        raw = receipt_without_final_total()
+        del raw["sub_total"]["subtotal_price"]
+        # This line has no printed subtotal; quantity and unit price are explicit.
+        raw["menu"][3] = {"nm": "Lumpia", "cnt": "2", "unitprice": "5,000"}
+        expense = process_receipt(image(), chat=Mock(return_value=response(raw)))
+        self.assertEqual(expense["validasi"]["status"], "estimasi")
+        self.assertEqual(expense["validasi"]["dasar_estimasi"], "jumlah_item")
+        self.assertEqual(expense["total_minor"], 9054400)
+        self.assertIsNone(expense["items"][3]["subtotal_minor"])
+        self.assertEqual(expense["items"][3]["subtotal_dihitung_minor"], 1000000)
+
+    def test_missing_fee_preserves_read_items_but_does_not_guess_final_total(self):
+        raw = receipt_without_final_total()
+        raw["sub_total"]["tax_price"] = "10%"
+        expense = process_receipt(image(), chat=Mock(return_value=response(raw)), allow_partial=True)
+        self.assertEqual(expense["validasi"]["status"], "perlu_total")
+        self.assertEqual(expense["validasi"]["jumlah_item_terbaca_minor"], 8231300)
+        self.assertIsNone(expense["total_minor"])
+        self.assertEqual(len(expense["items"]), 9)
+
     def test_visible_total_wins_even_when_subtotal_plus_tax_gives_another_number(self):
         raw = receipt_without_final_total()
         raw["total"]["total_price"] = "91,000"

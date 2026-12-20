@@ -81,10 +81,9 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.store.confirm(11, draft["id"])
         pending = self.service.stage(11, [text_expense("Pending", 1000000)], "pending")
         with patch("finbot.models.chat", side_effect=[
-            model_response({"action": "summary", "period": "bulan_ini", "category": "all"}),
             model_response({"text": "Dari catatanmu [[PERIODE]], ada [[JUMLAH]] transaksi dengan total [[TOTAL]]."}),
             model_response({"text": "Khusus [[KATEGORI]] [[PERIODE]], kamu mencatat [[TOTAL]] dari [[JUMLAH]] transaksi."}),
-        ]):
+        ]) as model:
             total = update("berapa nih pengeluaran aku bulan ini?", request=1)
             followup = update("kalau makan aja?", request=2)
             await app.handle_text(total, self.context)
@@ -95,6 +94,64 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Khusus Makanan & Minuman", messages(followup))
         self.assertIn("belum ikut dihitung", messages(followup))
         self.assertNotIn("Rp 1.000.000", messages(total) + messages(followup))
+        self.assertEqual(self.store.pending(11)["id"], pending["id"])
+        payload = json.loads(model.call_args.kwargs["messages"][1]["content"])
+        self.assertEqual(payload["cara_menjawab"], {"lanjutan": True, "panjang": "singkat"})
+        self.assertNotIn("25.000", str(payload))
+
+    async def test_clear_history_and_total_do_not_wait_for_a_full_model_queue(self):
+        draft = self.service.stage(11, [text_expense("Kopi", 19000)], "previous")
+        self.store.confirm(11, draft["id"])
+        self.context.bot_data["waiting_inference"] = 4
+        with patch("finbot.models.chat") as model:
+            history = update("cek riwayat minggu ini", request=1)
+            total = update("berapa pengeluaran aku bulan ini?", request=2)
+            await app.handle_text(history, self.context)
+            await app.handle_text(total, self.context)
+        model.assert_not_called()
+        self.assertIn("Kopi", messages(history))
+        self.assertIn("Rp 19.000", messages(total))
+        self.assertNotIn("Antrean", messages(history) + messages(total))
+
+    async def test_search_detail_and_category_change_use_shown_transaction_only(self):
+        for owner, name in ((11, "Kopi pagi"), (11, "Kopi malam"), (22, "Kopi privat")):
+            draft = self.service.stage(owner, [text_expense(name, 18000)], name)
+            self.store.confirm(owner, draft["id"])
+        with patch("finbot.models.chat") as model:
+            search = update("cari transaksi kopi", request=1)
+            await app.handle_text(search, self.context)
+            self.assertNotIn("privat", messages(search))
+            detail = update("lihat yang kedua", request=2)
+            await app.handle_text(detail, self.context)
+            self.assertIn("Kopi pagi", messages(detail))
+            preview = update("ganti kategori ke makanan", request=3)
+            await app.handle_text(preview, self.context)
+            draft = self.store.pending(11)
+            self.assertIn("Makanan & Minuman", messages(preview))
+            self.assertEqual(self.store.summary(11, category="Makanan & Minuman")["total_minor"], 0)
+            await app.handle_callback(update(callback=query(f"confirm:{draft['id']}"), request=4), self.context)
+        model.assert_not_called()
+        self.assertEqual(self.store.summary(11, category="Makanan & Minuman")["total_minor"], 1800000)
+        self.assertEqual(self.store.summary(22, category="Makanan & Minuman")["total_minor"], 0)
+        self.assertEqual(self.store.summary(11)["total_minor"], 3600000)
+
+    async def test_budget_chat_counts_only_own_confirmed_monthly_spending(self):
+        for owner, amount in ((11, 530000), (22, 100000)):
+            expense = text_expense("Makan", amount)
+            expense["kategori"] = "Makanan & Minuman"
+            draft = self.service.stage(owner, [expense], f"save-{owner}")
+            self.store.confirm(owner, draft["id"])
+        pending_expense = text_expense("Pending", 900000)
+        pending_expense["kategori"] = "Makanan & Minuman"
+        pending = self.service.stage(11, [pending_expense], "pending")
+        with patch("finbot.models.chat") as model:
+            await app.handle_text(update("set budget makan Rp500 ribu", request=1), self.context)
+            result = update("sisa budget makan bulan ini berapa?", request=2)
+            await app.handle_text(result, self.context)
+        model.assert_not_called()
+        self.assertIn("Rp 530.000 dari Rp 500.000", messages(result))
+        self.assertIn("melewati budget Rp 30.000", messages(result))
+        self.assertEqual(self.store.budgets(22), [])
         self.assertEqual(self.store.pending(11)["id"], pending["id"])
 
     async def test_natural_delete_all_requires_explicit_confirmation_and_keeps_other_accounts(self):
@@ -159,15 +216,14 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Aku FinBot", messages(request))
         self.assertNotIn("/export_semua", messages(request))
 
-    async def test_actual_recording_path_through_mock_qwen_then_confirmation(self):
+    async def test_clear_recording_uses_only_the_parser_then_confirmation(self):
         request = update("hari ini makan siang 25000 rupiah")
-        calls = [model_response({"action": "record"}),
-                 model_response({"transaksi": [{"nama": "Makan", "tanggal": "hari ini",
+        calls = [model_response({"transaksi": [{"nama": "Makan", "tanggal": "hari ini",
                                                  "items": [{"nama": "Makan", "harga": 25000, "qty": 1}],
                                                  "kategori_saran": "Makanan & Minuman"}]})]
         with patch("finbot.models.chat", side_effect=calls) as model:
             await app.handle_text(request, self.context)
-        self.assertEqual(model.call_count, 2)
+        self.assertEqual(model.call_count, 1)
         self.assertEqual(self.store.list_expenses(11, "semua"), [])
         self.assertIn("Belum masuk catatanmu. Mau kusimpan?", messages(request))
         await app.handle_text(update("ya", request=2), self.context)
@@ -255,6 +311,103 @@ class TelegramTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["total_minor"], 9054400)
         self.assertEqual(len(saved["data"]["items"]), 9)
         self.assertEqual(self.store.summary(11)["total_minor"], 9054400)
+
+    async def test_type_missing_total_keeps_items_and_rotates_old_confirmation(self):
+        stream = io.BytesIO()
+        Image.new("RGB", (400, 300), "white").save(stream, "PNG")
+        request = update(text=None, request=1)
+        file = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=bytearray(stream.getvalue())))
+        request.effective_message.photo = [SimpleNamespace(file_size=100, get_file=AsyncMock(return_value=file))]
+        raw = receipt_without_final_total()
+        raw["sub_total"]["tax_price"] = "10%"
+        with patch.dict(os.environ, {"FINBOT_DEFAULT_CURRENCY": "IDR"}), \
+                patch("finbot.models.chat", return_value=model_response(raw)) as model:
+            await app.handle_photo(request, self.context)
+            draft = self.store.pending(11)
+            self.assertIn("Subtotal item yang terbaca: Rp 82.313", messages(request))
+            self.assertNotIn("Simpan", [button.text for row in
+                             request.effective_message.reply_text.call_args.kwargs["reply_markup"].inline_keyboard for button in row])
+            await app.handle_text(update("ya", request=2), self.context)
+            typed = update("totalnya Rp90.544", request=3)
+            await app.handle_text(typed, self.context)
+            await app.handle_text(typed, self.context)
+            revised = self.store.pending(11)
+            self.assertNotEqual(draft["id"], revised["id"])
+            self.assertIn("Total dari kamu: Rp 90.544", messages(typed))
+            await app.handle_callback(update(callback=query(f"confirm:{draft['id']}"), request=4), self.context)
+            self.assertEqual(self.store.summary(11)["total_minor"], 0)
+            await app.handle_callback(update(callback=query(f"confirm:{revised['id']}"), request=5), self.context)
+        model.assert_called_once()
+        saved, = self.store.list_expenses(11)
+        self.assertEqual(len(saved["data"]["items"]), 9)
+        self.assertIsNone(saved["data"]["validasi"]["total_tercetak_minor"])
+        self.assertEqual(saved["validation_status"], "nominal_pengguna")
+        self.assertEqual(saved["total_minor"], 9054400)
+
+    async def test_reread_uses_owned_photo_and_keeps_original_items(self):
+        stream = io.BytesIO()
+        Image.new("RGB", (400, 300), "white").save(stream, "PNG")
+        file = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=bytearray(stream.getvalue())))
+        self.context.bot = SimpleNamespace(get_file=AsyncMock(return_value=file))
+        request = update(text=None)
+        request.effective_message.photo = [SimpleNamespace(file_size=100, file_id="test-file", get_file=AsyncMock(return_value=file))]
+        with patch.dict(os.environ, {"FINBOT_DEFAULT_CURRENCY": "IDR"}), patch("finbot.models.chat", side_effect=[
+            model_response(receipt_without_final_total()), model_response({"total": {"total_price": "90,550"}}),
+        ]) as model:
+            await app.handle_photo(request, self.context)
+            draft = self.store.pending(11)
+            callback = f"reread:{draft['id']}"
+            await app.handle_callback(update(user=22, callback=query(callback), request=2), self.context)
+            self.context.bot.get_file.assert_not_called()
+            await app.handle_callback(update(callback=query(callback), request=3), self.context)
+        self.context.bot.get_file.assert_awaited_once_with("test-file")
+        self.assertEqual(model.call_count, 2)
+        self.assertTrue(all(call.kwargs["role"] == "vision" for call in model.call_args_list))
+        revised, = self.store.pending(11)["payload"]["expenses"]
+        self.assertEqual(revised["total_minor"], 9055000)
+        self.assertEqual(len(revised["items"]), 9)
+        self.assertIsNone(revised["asli"]["total"]["total_price"])
+        self.assertTrue(revised["validasi"]["total_dari_baca_ulang"])
+        self.assertEqual(self.store.summary(11)["total_minor"], 0)
+
+    async def test_footer_photo_with_caption_can_finish_the_same_receipt_after_restart(self):
+        stream = io.BytesIO()
+        Image.new("RGB", (400, 300), "white").save(stream, "PNG")
+        file = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=bytearray(stream.getvalue())))
+        original = update(text=None, request=1)
+        original.effective_message.photo = [SimpleNamespace(file_size=100, get_file=AsyncMock(return_value=file))]
+        raw = receipt_without_final_total()
+        del raw["sub_total"]["tax_price"]
+        with patch.dict(os.environ, {"FINBOT_DEFAULT_CURRENCY": "IDR"}), patch("finbot.models.chat", side_effect=[
+            model_response(raw), model_response({"total": {"total_price": "90,544"}}),
+        ]) as model:
+            await app.handle_photo(original, self.context)
+            reopened = ExpenseStore(self.store.path)
+            self.context.bot_data = {"expense_service": ExpenseService(reopened)}
+            footer = update(text=None, request=2)
+            footer.effective_message.caption = "bagian bawah struk"
+            footer.effective_message.photo = original.effective_message.photo
+            await app.handle_photo(footer, self.context)
+            await app.handle_text(update("simpan", request=3), self.context)
+            await app.handle_photo(footer, self.context)
+        self.assertEqual(model.call_count, 2)
+        row, = reopened.list_expenses(11)
+        self.assertEqual(row["total_minor"], 9054400)
+        self.assertEqual(len(row["data"]["items"]), 9)
+
+    async def test_correcting_a_printed_total_discloses_both_values_before_saving(self):
+        from tests.helpers import receipt_expense
+        original = self.service.stage(11, [receipt_expense()], "printed")
+        request = update("koreksi total jadi Rp125.000")
+        await app.handle_text(request, self.context)
+        self.assertIn("Total dari kamu: Rp 125.000", messages(request))
+        self.assertIn("Total di struk: Rp 123.200", messages(request))
+        revised = self.store.pending(11)
+        self.assertNotEqual(original["id"], revised["id"])
+        await app.handle_callback(update(callback=query(f"confirm:{revised['id']}"), request=2), self.context)
+        row, = self.store.list_expenses(11, "semua")
+        self.assertEqual(row["total_minor"], 12500000)
+        self.assertEqual(row["data"]["validasi"]["total_tercetak_minor"], 12320000)
 
     async def test_mode_callback_does_not_change_pending_draft(self):
         draft = self.service.stage(11, [text_expense()], "pending")

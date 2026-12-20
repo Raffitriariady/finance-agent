@@ -38,6 +38,11 @@ Ini rencana pengujian live, bukan daftar hasil yang sudah lulus.
 - [ ] “Cek riwayat minggu ini” → “kalau minggu kemarin”: keduanya menampilkan
   riwayat untuk minggu yang benar, atau memberitahu bahwa catatan kosong.
 - [ ] “Cari transaksi kopi” → “detail transaksi #ID” dengan ID dari hasil.
+- [ ] “Cari transaksi kopi” → “lihat yang kedua” → “ganti kategori ke makanan”.
+  Sebelum konfirmasi, kategori dan nominal catatan tetap seperti sebelumnya.
+- [ ] “Set budget makan Rp500 ribu” → “sisa budget makan berapa?”. Cocokkan
+  dengan pengeluaran kategori makan yang sudah tersimpan dan coba kondisi
+  melewati anggaran.
 - [ ] “Hapus pengeluaran”: bot meminta sasaran. “Hapus transaksi terbaru”:
   cek bahwa bot menunjukkan transaksi yang dimaksud, lalu batalkan.
 - [ ] Pada data uji, “hapus riwayat semua pencatatan”: periksa cakupan dan
@@ -54,7 +59,10 @@ Ini rencana pengujian live, bukan daftar hasil yang sudah lulus.
   terlihat. Untuk contoh Rp82.313 + Rp8.231, periksa label **Total perkiraan:
   Rp90.544** dan pastikan nilainya belum ikut laporan sebelum Simpan.
 - [ ] Jika nominal pajak tidak terbaca dan tidak ada total akhir, pastikan bot
-  meminta foto ulang atau nominal pembayaran.
+  mempertahankan item tanpa tombol Simpan. Coba **Baca ulang**, kirim foto
+  sambungan dengan caption `bagian bawah struk`, atau ketik nominal yang diketahui.
+- [ ] Periksa bahwa hasil baca ulang menampilkan tombol Simpan baru dan
+  tombol lama tidak bisa menyetujui perubahan. Rincian item tidak berlipat.
 - [ ] Ketuk **Lihat rincian** untuk melihat mode foto, nama asli, atau informasi
   yang belum pasti. Kembali ke Simpan/Batal tanpa membuat transaksi kedua.
 - [ ] Pilih kategori draf bila hasil satu tahap belum mempunyai kategori.

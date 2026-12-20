@@ -26,7 +26,7 @@ FILES = (
 
 def build(output):
     contents = {name: (ROOT / name).read_bytes() for name in FILES}
-    manifest = {"version": VERSION, "release": "20261219",
+    manifest = {"version": VERSION, "release": "20261220",
                 "files_sha256": {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()}}
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)

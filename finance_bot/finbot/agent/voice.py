@@ -58,10 +58,12 @@ class SocialHistory:
         self._turns.pop(owner, None)
 
 
-def compose(message, purpose, fallback, *, facts=None, history=(), chat=None):
+def compose(message, purpose, fallback, *, facts=None, history=(), style=None, chat=None):
     """Write a short answer, replacing fact slots in code or falling back safely."""
     facts = facts or {}
     payload = {"jenis_balasan": purpose, "penanda_wajib": [f"[[{key}]]" for key in facts]}
+    if facts and style:
+        payload["cara_menjawab"] = style
     if not facts:
         payload["pesan"] = message[:750]
         if history:

@@ -19,19 +19,21 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Mess
 
 from . import VERSION
 from .config import load_environment, allowed_users
-from .agent.conversation import management_reply, respond, social_reply
+from .agent.conversation import FOLLOWUP, history_reply, management_reply, respond, social_reply
 from .agent.prompts import HELP as HELP_MESSAGE, WELCOME as WELCOME_MESSAGE
 from .agent.voice import SocialHistory, compose
-from .tools.receipts import process_receipt
+from .tools.receipts import USER_MONEY, process_receipt, read_receipt_total, user_amount
 from .tools.service import ExpenseService, tool_context
 from .tools.store import ExpenseStore
 from .tools.validation import CATEGORIES, money_minor, rupiah
-from .tools.views import export_excel, format_detail, format_draft, format_history, format_saved, make_report
+from .tools.views import export_excel, format_draft, format_saved, make_report
 
 
 logger = logging.getLogger(__name__)
 YES = {"ya", "yes", "oke", "ok", "simpan", "save", "y"}
 NO = {"tidak", "no", "batal", "cancel", "t", "n"}
+RECEIPT_AMOUNT = re.compile(r"(?:(?:koreksi )?total(?:nya)?(?: (?:jadi|adalah))?|"
+                            r"(?:(?:aku|saya) )?bayar(?:nya)?)\s*:?\s*(" + USER_MONEY + ")", re.I)
 
 
 def _service(context):
@@ -40,6 +42,13 @@ def _service(context):
 
 def _request_key(update):
     return f"telegram:{update.update_id}"
+
+
+def _receipt_entry(draft):
+    entries = draft["payload"].get("expenses", []) if draft and draft["status"] == "pending" else []
+    if len(entries) == 1 and entries[0].get("sumber") == "struk":
+        return entries[0]
+    return None
 
 
 async def _reply(update, text, *, keyboard=None):
@@ -103,12 +112,19 @@ async def _show_draft(update, draft, *, detailed=False):
     if draft["status"] == "cancelled":
         await _reply(update, "Permintaan ini sebelumnya sudah dibatalkan.")
         return
-    label = "Hapus" if draft["kind"] == "delete" else "Simpan"
-    rows = [[
-        InlineKeyboardButton(label, callback_data=f"confirm:{draft['id']}"),
-        InlineKeyboardButton("Batal", callback_data=f"cancel:{draft['id']}"),
-    ]]
-    if draft["kind"] == "expense":
+    receipt = _receipt_entry(draft)
+    status = receipt["validasi"]["status"] if receipt else None
+    category_change = draft["payload"].get("category_change")
+    label = "Hapus" if draft["kind"] == "delete" else "Ubah kategori" if category_change else "Simpan"
+    buttons = [InlineKeyboardButton("Batal", callback_data=f"cancel:{draft['id']}")]
+    if status != "perlu_total":
+        if status == "estimasi":
+            label = "Simpan perkiraan"
+        buttons.insert(0, InlineKeyboardButton(label, callback_data=f"confirm:{draft['id']}"))
+    if status in {"perlu_total", "estimasi"}:
+        buttons.insert(-1, InlineKeyboardButton("Baca ulang", callback_data=f"reread:{draft['id']}"))
+    rows = [buttons]
+    if draft["kind"] == "expense" and not category_change:
         options = [InlineKeyboardButton("Ganti kategori", callback_data=f"cats:{draft['id']}")]
         if not detailed:
             options.append(InlineKeyboardButton("Lihat rincian", callback_data=f"preview:{draft['id']}"))
@@ -159,19 +175,24 @@ async def cmd_batal(update, context):
 @private_handler
 async def cmd_riwayat(update, context):
     category = " ".join(context.args) or None
-    store = _service(context).store
     owner = update.effective_user.id
-    if category is None or category in CATEGORIES:
-        store.set_context(owner, {"period": "bulan_ini", "category": category, "action": "history"})
-    await _reply(update, format_history(store, owner, category=category))
+    if category is not None and category not in CATEGORIES:
+        await _reply(update, "Kategori tidak dikenali. Gunakan /kategori atau ketik “cek riwayat makan”.")
+        return
+    with tool_context(_service(context), owner, _request_key(update)):
+        result = await asyncio.to_thread(history_reply, category=category)
+    await _reply(update, result.text)
 
 
 @private_handler
 async def cmd_detail(update, context):
-    if len(context.args) != 1 or not context.args[0].isdigit():
+    expense_id = context.args[0] if len(context.args) == 1 else ""
+    if not re.fullmatch(r"[0-9]{1,19}", expense_id) or not 0 < int(expense_id) <= 2**63 - 1:
         await _reply(update, "Gunakan /detail [id_transaksi].")
         return
-    await _reply(update, format_detail(_service(context).store, update.effective_user.id, int(context.args[0])))
+    with tool_context(_service(context), update.effective_user.id, _request_key(update)):
+        result = await asyncio.to_thread(management_reply, f"detail transaksi #{expense_id}")
+    await _reply(update, result.text)
 
 
 async def _report(update, context, period):
@@ -313,11 +334,38 @@ def _clear_social_history(context, owner):
         history.clear(owner)
 
 
+def _write_reply(text, reply, history):
+    if reply.voice:
+        low = text.casefold()
+        style = {"lanjutan": bool(FOLLOWUP.match(low)), "panjang": (
+            "jelaskan seperlunya" if re.search(r"\b(?:jelas(?:in|kan)|kenapa|gimana|bagaimana)\b", low) else "singkat")}
+        reply.text = compose(text, reply.voice, reply.text, facts=reply.facts, history=history, style=style)
+    return reply
+
+
 def _answer(text, shortcut, history):
     reply = shortcut or respond(text)
-    if reply.voice:
-        reply.text = compose(text, reply.voice, reply.text, facts=reply.facts, history=history)
-    return reply
+    return _write_reply(text, reply, history)
+
+
+async def _download_photo(photo):
+    if photo.file_size and photo.file_size > 20 * 1024 * 1024:
+        raise ValueError("Foto melebihi 20 MB.")
+    file = await photo.get_file()
+    return bytes(await file.download_as_bytearray())
+
+
+async def _finish_reread(update, context, draft, content, *, crop):
+    service = _service(context)
+    user_id = update.effective_user.id
+    await _typing(update, context)
+    try:
+        amount, raw, metadata = await _inference(context, read_receipt_total, content, crop=crop)
+    except ValueError as exc:
+        raise ValueError(f"{exc}\nKirim foto lanjutan dengan caption “bagian bawah struk”. Draf sebelumnya masih ada.") from None
+    revised = service.complete_receipt_total(user_id, draft, _request_key(update), amount,
+                                             footer={"asli": raw, "model": metadata})
+    await _show_draft(update, revised)
 
 
 @private_handler
@@ -330,17 +378,20 @@ async def handle_photo(update, context):
         return
     pending = service.store.pending(user_id)
     if pending:
+        caption = (getattr(update.effective_message, "caption", None) or "").strip().casefold()
+        receipt = _receipt_entry(pending)
+        if receipt and receipt["validasi"]["status"] in {"estimasi", "perlu_total"} and caption == "bagian bawah struk":
+            content = await _download_photo(update.effective_message.photo[-1])
+            await _finish_reread(update, context, pending, content, crop=False)
+            return
         await _reply(update, "Selesaikan draf sebelumnya atau gunakan /batal sebelum mengirim foto baru.")
         return
     mode = service.store.photo_mode(user_id)  # Snapshot: later settings affect only future requests.
     await _reply(update, "Aku cek struknya sebentar, ya 📸")
     photo = update.effective_message.photo[-1]
-    if photo.file_size and photo.file_size > 20 * 1024 * 1024:
-        raise ValueError("Foto melebihi 20 MB.")
-    file = await photo.get_file()
-    content = bytes(await file.download_as_bytearray())
-    expense = await _inference(context, process_receipt, content, mode=mode)
-    draft = service.stage(user_id, [expense], _request_key(update))
+    content = await _download_photo(photo)
+    expense = await _inference(context, process_receipt, content, mode=mode, allow_partial=True)
+    draft = service.stage_receipt(user_id, expense, _request_key(update), photo_file_id=getattr(photo, "file_id", None))
     await _show_draft(update, draft)
 
 
@@ -355,6 +406,12 @@ async def handle_text(update, context):
         return
     pending = service.store.pending(user_id)
     answer = text.lower()
+    receipt = _receipt_entry(pending)
+    typed = RECEIPT_AMOUNT.fullmatch(text.rstrip("!")) if receipt else None
+    if receipt and (typed or (receipt["validasi"]["status"] == "perlu_total" and re.fullmatch(USER_MONEY, text, re.I))):
+        revised = service.complete_receipt_total(user_id, pending, _request_key(update), user_amount(typed[1] if typed else text))
+        await _show_draft(update, revised)
+        return
     if answer == "ya hapus":
         if pending and pending["kind"] == "delete":
             await _complete(update, context, pending["id"], save=True)
@@ -372,9 +429,11 @@ async def handle_text(update, context):
         return
     history = context.bot_data.setdefault("social_history", SocialHistory())
     with tool_context(service, user_id, _request_key(update)):
-        response = await asyncio.to_thread(management_reply, text)
+        shortcut = social_reply(text)
+        response = None if shortcut else await asyncio.to_thread(respond, text, direct_only=True)
+        if response is not None and response.voice and not context.bot_data.get("waiting_inference"):
+            response = await _inference(context, _write_reply, text, response, history.recent(user_id))
         if response is None:
-            shortcut = social_reply(text)
             if shortcut and context.bot_data.get("waiting_inference", 0) >= context.bot_data.get("max_queue", 4):
                 await _reply(update, shortcut.text)
                 return
@@ -405,16 +464,33 @@ async def handle_callback(update, context):
         store.set_photo_mode(user_id, data.split(":")[1])
         await _settings(update, context)
         return
+    if isinstance(data, str) and re.fullmatch(r"reread:[0-9a-f]{32}", data):
+        existing = store.by_request(user_id, _request_key(update))
+        if existing:
+            await _show_draft(update, existing)
+            return
+        draft = store.get_draft(user_id, data.split(":")[1])
+        receipt = _receipt_entry(draft)
+        if not receipt or receipt["validasi"]["status"] not in {"estimasi", "perlu_total"}:
+            raise ValueError("Struk menunggu total tidak ditemukan. Coba buka /draf.")
+        file_id = draft["payload"].get("photo_file_id")
+        if not file_id:
+            await _reply(update, "Kirim foto bagian bawah struk dengan caption “bagian bawah struk”. Rincian sebelumnya tetap ada.")
+            return
+        file = await context.bot.get_file(file_id)
+        content = bytes(await file.download_as_bytearray())
+        await _finish_reread(update, context, draft, content, crop=True)
+        return
     if isinstance(data, str) and re.fullmatch(r"preview:[0-9a-f]{32}", data):
         draft = store.get_draft(user_id, data.split(":")[1])
-        if not draft or draft["status"] != "pending" or draft["kind"] != "expense":
+        if not draft or draft["status"] != "pending" or "expenses" not in draft["payload"]:
             raise ValueError("Catatan yang menunggu konfirmasi tidak ditemukan.")
         await _show_draft(update, draft, detailed=True)
         return
     if isinstance(data, str) and re.fullmatch(r"cats:[0-9a-f]{32}", data):
         draft_id = data.split(":")[1]
         draft = store.get_draft(user_id, draft_id)
-        if not draft or draft["status"] != "pending" or draft["kind"] != "expense":
+        if not draft or draft["status"] != "pending" or "expenses" not in draft["payload"]:
             raise ValueError("Draf tidak ditemukan atau sudah selesai.")
         keyboard = InlineKeyboardMarkup([
             [InlineKeyboardButton(category, callback_data=f"cat:{draft_id}:{i}")]

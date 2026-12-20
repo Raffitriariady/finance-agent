@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from .. import models
 from .prompts import CAPABILITIES, INTRO, PLAN_PROMPT
-from ..tools.receipts import parse_object
+from ..tools.receipts import USER_MONEY, parse_object, user_amount
 from ..tools.service import current_context
 from ..tools.store import period_dates
 from ..tools.validation import CATEGORIES, rupiah
@@ -79,6 +79,20 @@ DELETE_ID = re.compile(r"(?:(?:transaksi|pengeluaran|catatan|id) )?(?:nomor )?#?
 DELETE_PERIOD = re.compile(r"(?:(?:semua|seluruh) )?(?:riwayat|pengeluaran|transaksi|catatan) ("
                            + PERIOD_PATTERN.pattern + ")")
 DETAIL_ID = re.compile(r"(?:tolong )?(?:lihat |cek |buka )?(?:detail|rincian) (?:transaksi )?#?([0-9]{1,19})")
+POSITION = {"pertama": 1, "kedua": 2, "ketiga": 3, "keempat": 4, "kelima": 5,
+            "keenam": 6, "ketujuh": 7, "kedelapan": 8, "kesembilan": 9, "kesepuluh": 10, "terbaru": 1}
+REFERENT = r"yang (?:tadi|terakhir|" + "|".join(POSITION) + r"|ke[- ]?(?:10|[1-9]))"
+DETAIL_REFERENCE = re.compile(r"(?:tolong )?(?:(?:lihat|cek|buka)(?: detail| rincian)? |(?:detail|rincian) )?(" + REFERENT + ")")
+CATEGORY_CHANGE = re.compile(r"(?:tolong )?(?:ganti kategori|ubah kategori|masukkan|pindah(?:kan)?)"
+                             r"(?: (?:transaksi |catatan )?(#?[0-9]{1,19}|" + REFERENT + r"))?"
+                             r" (?:ke(?: kategori)?|jadi) (.+)")
+BUDGET_SET = re.compile(r"(?:tolong )?(?:set|atur|tetapkan|ubah) (?:budget|anggaran) (.+?)\s+(" + USER_MONEY + ")")
+BUDGET_READ = re.compile(r"(?:(?:cek|lihat|berapa) |berapa sisa |sisa )?(?:budget|anggaran)(?:nya)?(?: (.+))?")
+QUICK_TOTAL = re.compile(r"^(?:berapa(?: nih)? (?:total )?(?:pengeluaran|uang keluar|aku habis|habis)"
+                         r"|(?:cek |lihat )?total(?:nya)?(?: pengeluaran)?)\b")
+QUICK_RECORD = re.compile(r"(?:(?:hari ini|tadi|kemarin)\s+)?(?:aku\s+)?"
+                          r"(?:(?:catat|beli|bayar|parkir|makan|sarapan|ojek)\b)[^\d?!;\n]{0,80}\s"
+                          + USER_MONEY, re.I)
 DELETE_HELP = ("Yang mana yang mau dihapus? Coba “hapus transaksi #3”, “hapus transaksi terbaru”, "
                "atau “hapus riwayat minggu lalu”. Kalau mau bersihkan semuanya, bilang “hapus semua riwayat”.")
 OTHER_TASK = re.compile(
@@ -114,6 +128,96 @@ def period_mentions(text):
     return list(dict.fromkeys(key for _, key in sorted(matches)))
 
 
+def _history(store, owner, period, category=None, *, term=None):
+    rows = store.list_expenses(owner, period, category=category, limit=10, term=term)
+    store.set_context(owner, {"period": period, "category": category, "action": "history",
+                              "transaction_ids": [row["id"] for row in rows]})
+    return Reply(format_history(store, owner, period, category, term=term, rows=rows))
+
+
+def history_reply(period="bulan_ini", category=None):
+    ctx = current_context()
+    return _history(ctx.service.store, ctx.user_id, period, category)
+
+
+def _detail(store, owner, expense_id):
+    state = store.context(owner)
+    if store.get_expense(owner, expense_id) is None:
+        state.pop("selected_id", None)
+        store.set_context(owner, state)
+        return Reply("Transaksi tidak ditemukan pada akunmu.")
+    store.set_context(owner, {**state, "selected_id": expense_id})
+    return Reply(format_detail(store, owner, expense_id))
+
+
+def _reference_id(reference, state):
+    if reference and not reference.startswith("yang "):
+        value = int(reference.lstrip("#"))
+        return value if 0 < value <= 2**63 - 1 else None
+    if reference is None or reference == "yang tadi":
+        return state.get("selected_id")
+    visible = state.get("transaction_ids", [])
+    if reference == "yang terakhir":
+        return visible[-1] if visible else None
+    word = reference.removeprefix("yang ")
+    position = POSITION.get(word) or int(word.removeprefix("ke").strip(" -"))
+    return visible[position - 1] if position <= len(visible) else None
+
+
+def _category_name(text):
+    if text == "belanja":
+        return "Belanja & Kebutuhan Rumah"
+    for category in CATEGORIES:
+        if text.casefold() == category.casefold():
+            return category
+    return next((category for pattern, category in ALIASES if re.fullmatch(pattern, text)), None)
+
+
+def _budget_reply(low):
+    setting = BUDGET_SET.fullmatch(low.rstrip("?"))
+    reading = BUDGET_READ.fullmatch(low.rstrip("?"))
+    if setting and low.endswith("?"):
+        return Reply("Kalau mau mengatur budget, bilang “set budget makan Rp500 ribu”.")
+    if setting is None and reading is None:
+        if re.match(r"^(?:tolong )?(?:set|atur|tetapkan|ubah) (?:budget|anggaran)\b", low):
+            return Reply("Sebutkan satu kategori dan nominal, misalnya “set budget makan Rp500 ribu”.")
+        return None
+    ctx = current_context()
+    store, owner = ctx.service.store, ctx.user_id
+    if setting:
+        category = _category_name(setting[1])
+        if category is None:
+            return Reply("Kategori budgetnya apa? Misalnya makan atau transportasi.")
+        value = user_amount(setting[2])
+        store.set_budget(owner, category, value)
+        store.set_context(owner, {"action": "budget", "period": "bulan_ini", "category": category})
+        return Reply(f"Budget {category} sudah kuatur ke {rupiah(value)} per bulan.")
+    words = reading[1] or ""
+    if any(period != "bulan_ini" for period in period_mentions(words)):
+        return Reply("Budget dihitung untuk bulan ini dari batas bulanan yang sedang aktif.")
+    words = re.sub(r"\bbulan ini\b", "", words).strip()
+    category = _category_name(words) if words and words not in ("semua", "semuanya") else None
+    if words and words not in ("semua", "semuanya") and category is None:
+        return Reply("Budget kategori apa yang mau dicek? Misalnya “sisa budget makan berapa?”.")
+    if not words:
+        state = store.context(owner)
+        category = state.get("category") if state.get("action") == "budget" else None
+    budget_rows = [row for row in store.budgets(owner) if category is None or row["kategori"] == category]
+    if not budget_rows:
+        target = f" untuk {category}" if category else ""
+        return Reply(f"Belum ada budget{target}. Kamu bisa mulai dengan “set budget makan Rp500 ribu”.")
+    spent = store.summary(owner)["per_kategori"]
+    lines = ["Budget bulan ini:"]
+    for row in budget_rows:
+        name, limit = row["kategori"], row["nominal_minor"]
+        used = spent.get(name, 0)
+        remaining = limit - used
+        status = f"sisa {rupiah(remaining)}" if remaining >= 0 else f"melewati budget {rupiah(-remaining)}"
+        lines.append(f"• {name}: sudah dipakai {rupiah(used)} dari {rupiah(limit)} · {status}.")
+    store.set_context(owner, {"action": "budget", "period": "bulan_ini", "category": category})
+    return Reply("\n".join(lines))
+
+
 def management_reply(text):
     """Read or stage an explicitly named target. Never ask the model what to delete."""
     if not isinstance(text, str) or not 1 <= len(text) <= 6000:
@@ -125,13 +229,32 @@ def management_reply(text):
         if not term:
             return Reply("Mau cari apa? Coba “cari transaksi kopi”.")
         ctx = current_context()
-        return Reply(format_history(ctx.service.store, ctx.user_id, "semua", term=term))
+        return _history(ctx.service.store, ctx.user_id, "semua", term=term)
 
     low = re.sub(r" (?:ya|dong)$", "", words.casefold().rstrip(".!"))
+    budget = _budget_reply(re.sub(r"\s+berapa(?=\??$)", "", low))
+    if budget is not None:
+        return budget
     detail = DETAIL_ID.fullmatch(low.rstrip("?"))
     if detail and 0 < int(detail[1]) <= 2**63 - 1:
         ctx = current_context()
-        return Reply(format_detail(ctx.service.store, ctx.user_id, int(detail[1])))
+        return _detail(ctx.service.store, ctx.user_id, int(detail[1]))
+
+    reference = DETAIL_REFERENCE.fullmatch(low.rstrip("?"))
+    change = CATEGORY_CHANGE.fullmatch(low) if not low.endswith("?") else None
+    if reference or change:
+        ctx = current_context()
+        state = ctx.service.store.context(ctx.user_id)
+        expense_id = _reference_id((reference or change)[1], state)
+        if expense_id is None:
+            return Reply("Transaksi yang mana? Coba cari dulu atau sebutkan ID, misalnya “detail transaksi #3”.")
+        if reference:
+            return _detail(ctx.service.store, ctx.user_id, expense_id)
+        category = _category_name(change[2])
+        if category is None:
+            return Reply("Kategori tujuannya apa? Misalnya “ganti kategori ke Makanan & Minuman”.")
+        draft = ctx.service.stage_category_change(ctx.user_id, ctx.request_key, expense_id, category)
+        return Reply(kind="draft", draft=draft)
 
     delete = DELETE_REQUEST.fullmatch(low)
     if not delete and low != "kosongkan riwayat":
@@ -143,6 +266,12 @@ def management_reply(text):
         selection = {}
     elif identifier and 0 < int(identifier[1]) <= 2**63 - 1:
         selection = {"expense_id": int(identifier[1])}
+    elif re.fullmatch(REFERENT, target):
+        ctx = current_context()
+        expense_id = _reference_id(target, ctx.service.store.context(ctx.user_id))
+        if expense_id is None:
+            return Reply(DELETE_HELP)
+        selection = {"expense_id": expense_id}
     elif re.fullmatch(r"(?:(?:transaksi|pengeluaran|catatan) )?(?:terbaru|terakhir)", target):
         selection = {"latest": True}
     elif period:
@@ -232,7 +361,8 @@ def _fallback(text, state):
 
 
 def plan_message(text, state, *, chat=None):
-    prompt = {"tanggal_hari_ini": date.today().isoformat(), "konteks_filter": state, "pesan": text}
+    filters = {key: state[key] for key in ("period", "category", "action") if key in state}
+    prompt = {"tanggal_hari_ini": date.today().isoformat(), "konteks_filter": filters, "pesan": text}
     request = {"role": "text", "model": "Q", "messages": [
         {"role": "system", "content": PLAN_PROMPT},
         {"role": "user", "content": json.dumps(prompt, ensure_ascii=False)}],
@@ -307,7 +437,7 @@ def _summary_facts(summary, period, category, *, breakdown):
     return facts
 
 
-def respond(text, *, planner=None, parser=None):
+def respond(text, *, planner=None, parser=None, direct_only=False):
     context = current_context()
     service, owner = context.service, context.user_id
     store = service.store
@@ -341,6 +471,14 @@ def respond(text, *, planner=None, parser=None):
         plan = {"action": "history", "period": "inherit", "category": "inherit"}
     elif read_followup or (HISTORY_REQUEST.match(low) and not re.search(r"\b(?:excel|export|ekspor)\b", low)):
         plan = _fallback(text, state)
+    elif QUICK_TOTAL.match(low) and len(period_mentions(low)) <= 1 and not re.search(
+            r"\b(?:bandingkan|dibanding|cara|dan|atau|excel|ekspor|export)\b", low):
+        plan = _fallback(text, state)
+    elif QUICK_RECORD.fullmatch(low.rstrip(".!")) and not re.search(
+            r"\b(?:jangan|nggak|tidak|mungkin|belum|kalau|bisa|cara|berapa|atau)\b", low):
+        plan = {"action": "record"}
+    elif direct_only:
+        return None
     else:
         try:
             plan = validate_plan((planner or plan_message)(text, state))
@@ -373,6 +511,8 @@ def respond(text, *, planner=None, parser=None):
         if store.pending(owner):
             return Reply("Masih ada draf yang belum diputuskan. Kamu tetap boleh bertanya, "
                          "tapi pilih Simpan/Batal atau /batal sebelum mencatat yang baru.")
+        if direct_only:
+            return None
         draft = service.stage_text(owner, text, context.request_key, parser=parser)
         return Reply(kind="draft", draft=draft)
     if action == "delete":
@@ -381,7 +521,9 @@ def respond(text, *, planner=None, parser=None):
         explicit = re.search(r"(?:transaksi|id|detail|rincian)\s*#?\s*(\d+)\b", text, re.I)
         if not explicit:
             return Reply("Kirim /detail ID dari riwayatmu agar aku tidak salah memilih transaksi.")
-        return Reply(format_detail(store, owner, int(explicit.group(1))))
+        if len(explicit[1]) > 19 or not 0 < int(explicit[1]) <= 2**63 - 1:
+            return Reply("ID transaksi belum valid. Coba ambil ID dari riwayatmu.")
+        return _detail(store, owner, int(explicit[1]))
     try:
         period, category = _filters(text, plan, state)
     except ValueError as exc:
@@ -390,7 +532,7 @@ def respond(text, *, planner=None, parser=None):
         result = Reply(f"Aku siapkan Excel catatan {_label(period)}"
                        + (f" untuk {category}." if category else "."), "export", period=period, category=category)
     elif action == "history":
-        result = Reply(format_history(store, owner, period, category))
+        result = _history(store, owner, period, category)
     elif action in ("summary", "breakdown"):
         facts = store.summary(owner, period, category=category)
         breakdown = action == "breakdown"
@@ -430,7 +572,8 @@ def respond(text, *, planner=None, parser=None):
         result = Reply(answer, voice="compare", facts={"RINCIAN": answer})
     else:
         return Reply("Aku belum punya tool untuk permintaan itu. Coba /help, ya.")
-    store.set_context(owner, {"period": period, "category": category, "action": action})
+    if action != "history":
+        store.set_context(owner, {"period": period, "category": category, "action": action})
     if store.pending(owner):
         result.notice = "\n\nPengeluaran yang belum kamu simpan belum ikut dihitung."
     return result

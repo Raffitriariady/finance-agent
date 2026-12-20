@@ -11,6 +11,8 @@ def _expense_lines(expense, *, detailed):
     is_receipt = expense["sumber"] == "struk"
     validation = expense["validasi"]
     estimated = validation["status"] == "estimasi"
+    needs_total = validation["status"] == "perlu_total"
+    user_total = validation["status"] == "nominal_pengguna"
     lines = [expense["nama"], f"{expense['tanggal']} · {expense['kategori']}"]
     items = expense["items"]
     # A single item with the same name and amount need not repeat the heading/total.
@@ -22,6 +24,8 @@ def _expense_lines(expense, *, detailed):
         qty = f" × {quantity}" if quantity is not None and (detailed or quantity != "1") else ""
         subtotal = item.get("subtotal_minor")
         suffix = f" — {rupiah(subtotal)}" if subtotal is not None else ""
+        if not suffix and item.get("subtotal_dihitung_minor") is not None:
+            suffix = f" — {rupiah(item['subtotal_dihitung_minor'])} (harga × jumlah)"
         if detailed and not suffix:
             suffix = " — subtotal belum diketahui"
         lines.append(f"• {item['nama']}{qty}{suffix}")
@@ -30,17 +34,28 @@ def _expense_lines(expense, *, detailed):
         if detailed and item.get("nama_asli") and item["nama_asli"] != item["nama"]:
             lines.append(f"  Nama di struk: {item['nama_asli']}")
     if estimated:
-        lines.append(f"Subtotal: {rupiah(validation['subtotal_dasar_minor'])}")
+        base_label = "Subtotal dari item" if validation.get("dasar_estimasi") == "jumlah_item" else "Subtotal"
+        lines.append(f"{base_label}: {rupiah(validation['subtotal_dasar_minor'])}")
+    elif needs_total and validation.get("jumlah_item_terbaca_minor"):
+        lines.append(f"Subtotal item yang terbaca: {rupiah(validation['jumlah_item_terbaca_minor'])}")
     for component in expense["komponen"]:
         derived = " [dihitung dari persen]" if component["dihitung_dari_persen"] else ""
         treatment = {"tambah": "ditambah", "kurang": "dikurangi", "termasuk": "sudah termasuk"}.get(
             component["perlakuan"], "belum jelas")
         lines.append(f"• {component['label_asli']}: {rupiah(component['nominal_minor'])} ({treatment}){derived}")
 
-    total_label = "Total perkiraan" if estimated else "Total di struk" if is_receipt else "Total"
-    lines.append(f"{total_label}: {rupiah(expense['total_minor'])}")
+    if not needs_total:
+        total_label = ("Total dari kamu" if user_total else "Total perkiraan" if estimated
+                       else "Total di struk (baca ulang)" if validation.get("total_dari_baca_ulang")
+                       else "Total di struk" if is_receipt else "Total")
+        lines.append(f"{total_label}: {rupiah(expense['total_minor'])}")
     if estimated:
-        lines.append("Total akhir tidak terbaca. Cocokkan hasil hitung ini dengan nominal yang kamu bayar, ya.")
+        lines.append("Baris total akhir tidak terbaca. Ini hasil hitung dari angka yang tersedia.")
+    elif needs_total:
+        lines.append("Belum cukup untuk menghitung total akhir.")
+    elif (user_total and validation.get("total_tercetak_minor") is not None
+          and validation["total_tercetak_minor"] != expense["total_minor"]):
+        lines.append(f"Total di struk: {rupiah(validation['total_tercetak_minor'])}. Catatan mengikuti nominal dari kamu.")
     elif validation["status"] == "tidak_konsisten":
         calculated = validation["total_kalkulasi_minor"]
         if calculated is not None and calculated != expense["total_minor"]:
@@ -86,6 +101,9 @@ def format_draft(draft, *, detailed=False):
             lines.append(f"… dan {count - len(preview)} transaksi lagi.")
         lines.append("\nPenghapusan permanen. Tekan Hapus atau balas “ya hapus” kalau sudah yakin.")
         return "\n".join(lines)
+    if change := draft["payload"].get("category_change"):
+        return (f"Ubah kategori transaksi #{change['expense_id']} · {change['nama']}?\n\n"
+                f"{change['from']} → {change['to']}\nNominal tetap sama.")
     expenses = draft["payload"]["expenses"]
     if len(expenses) == 1:
         expense = expenses[0]
@@ -100,20 +118,27 @@ def format_draft(draft, *, detailed=False):
     blocks = [intro, *(_expense_lines(expense, detailed=detailed) for expense in expenses)]
     if len(expenses) > 1:
         blocks.append(f"Total semuanya: {rupiah(sum(expense['total_minor'] for expense in expenses))}")
-    blocks.append("Belum masuk catatanmu. Mau kusimpan?")
+    if any(expense["validasi"]["status"] == "perlu_total" for expense in expenses):
+        blocks.append("Pilih Baca ulang, atau kirim foto lanjutan dengan caption “bagian bawah struk”. "
+                      "Kalau tahu nominalnya, ketik “totalnya Rp90.544”.")
+    else:
+        blocks.append("Belum masuk catatanmu. Mau kusimpan?")
     return "\n\n".join(blocks)
 
 
 def format_saved(result):
     if result["kind"] == "delete":
         return f"Penghapusan selesai: {result['deleted_count']} transaksi milikmu."
+    if result["kind"] == "category_change":
+        return f"Kategori transaksi #{result['expense_id']} sudah kuubah ke {result['kategori']} ✅"
     count = len(result["expense_ids"])
     return (f"Sudah kusimpan ✅ {count} transaksi, total {rupiah(result['total_minor'])}.\n"
             f"ID: {', '.join(map(str, result['expense_ids']))}")
 
 
-def format_history(store, user_id, period="bulan_ini", category=None, *, term=None):
-    rows = store.list_expenses(user_id, period, category=category, limit=10, term=term)
+def format_history(store, user_id, period="bulan_ini", category=None, *, term=None, rows=None):
+    if rows is None:
+        rows = store.list_expenses(user_id, period, category=category, limit=10, term=term)
     scope = ("seluruh riwayat" if period == "semua" else period.replace("_", " ")) + (f" — {category}" if category else "")
     if term is not None:
         scope = f"“{term}” di {scope}"
@@ -123,8 +148,12 @@ def format_history(store, user_id, period="bulan_ini", category=None, *, term=No
         return f"Belum ada pengeluaran yang tercatat untuk {scope}."
     return f"Ini catatan pengeluaranmu untuk {scope} (maksimal 10 terbaru):\n\n" + "\n".join(
         f"[{row['id']}] {row['tanggal']} — {row['nama']}: {rupiah(row['total_minor'])}"
-        f"{' (perkiraan struk)' if row['validation_status'] == 'estimasi' else ''} ({row['kategori']})"
+        f"{_total_note(row['validation_status'])} ({row['kategori']})"
         for row in rows)
+
+
+def _total_note(status):
+    return {"estimasi": " (perkiraan struk)", "nominal_pengguna": " (nominal dari pengguna)"}.get(status, "")
 
 
 def format_detail(store, user_id, expense_id):
@@ -157,7 +186,8 @@ def export_excel(store, user_id, period, directory, *, category=None):
     transactions.title = "Transaksi"
     transactions.append(["ID", "Tanggal", "Deskripsi", "Kategori", "Merchant", "Sumber", "Total Pengeluaran", "Validasi"])
     items_sheet = workbook.create_sheet("Rincian Item")
-    items_sheet.append(["ID Transaksi", "Baris", "Nama Asli", "Nama Tampilan/Saran", "Qty", "Harga Satuan", "Subtotal"])
+    items_sheet.append(["ID Transaksi", "Baris", "Nama Asli", "Nama Tampilan/Saran", "Qty", "Harga Satuan", "Subtotal",
+                        "Subtotal Hitung (jika tidak terbaca)"])
     components_sheet = workbook.create_sheet("Komponen Biaya")
     components_sheet.append(["ID Transaksi", "Label Asli", "Jenis", "Nominal", "Perlakuan"])
 
@@ -175,7 +205,8 @@ def export_excel(store, user_id, period, directory, *, category=None):
                               row["sumber"], money(row["total_minor"]), row["validation_status"]])
         for index, item in enumerate(row["data"]["items"], 1):
             append(items_sheet, [row["id"], index, item.get("nama_asli"), item["nama"], item.get("qty"),
-                                 money(item.get("harga_minor")), money(item.get("subtotal_minor"))])
+                                 money(item.get("harga_minor")), money(item.get("subtotal_minor")),
+                                 money(item.get("subtotal_dihitung_minor"))])
         for component in row["data"]["komponen"]:
             append(components_sheet, [row["id"], component["label_asli"], component["jenis"],
                                       money(component["nominal_minor"]), component["perlakuan"]])

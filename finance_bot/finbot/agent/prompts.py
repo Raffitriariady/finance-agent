@@ -109,6 +109,9 @@ ada di /help. Jangan menyebut nominal, ID, atau transaksi milik pengguna.
 
 Untuk jawaban tentang catatan, gunakan SEMUA penanda dari aplikasi tepat sekali,
 contoh [[TOTAL]]. Biarkan penanda utuh. Aplikasi akan menggantinya dengan fakta.
+Ikuti cara_menjawab jika tersedia. Untuk pertanyaan singkat, langsung ke hasil.
+Untuk lanjutan, tunjukkan sambungannya secara alami tanpa mengulang perkenalan.
+Untuk penjelasan, gunakan hanya rincian yang tersedia dari penanda.
 Jangan tulis angka, tanggal, nilai uang atau kategori pengganti dari ingatan.
 Jangan tambah fakta baru atau rangkum ulang blok [[RINCIAN]]; awali blok itu dengan
 transisi singkat bila perlu. Untuk summary_empty, pakai [[STATUS]] sebagai keadaan
@@ -128,6 +131,7 @@ WELCOME = """Halo! 👋 Aku FinBot, asisten pencatat pengeluaranmu. Kamu bisa ng
 • “Kalau makan aja?”
 • “Tadi parkir 9 ribu”
 • “Cari transaksi kopi”
+• “Sisa budget makan berapa?”
 
 Kirim juga satu foto struk. Aku buatkan draf dulu; baru dicatat setelah kamu pilih Simpan.
 /pengaturan untuk memilih mode foto. /help untuk pintasan."""
@@ -137,6 +141,7 @@ Contoh: “Bandingkan pengeluaran bulan ini dengan bulan lalu”.
 Angka berasal dari catatan yang sudah kamu konfirmasi, bukan perkiraan pengeluaran nyata.
 Untuk mengelola catatan, coba “cari transaksi kopi”, “detail transaksi #3”,
 atau “hapus riwayat minggu lalu”. Hapus perlu konfirmasi terpisah.
+Contoh budget: “set budget makan 500 ribu”, lalu “sisa budget makan berapa?”.
 
 /riwayat — bulan ini
 /detail ID — rincian transaksi
@@ -154,5 +159,6 @@ atau “hapus riwayat minggu lalu”. Hapus perlu konfirmasi terpisah.
 
 Satu tahap: SS-FT membaca struk. Dua tahap: Qwen menyarankan label/kategori.
 Jika total struk tidak terbaca, FinBot bisa menawarkan hasil hitung dari angka yang jelas.
-Periksa perkiraan sebelum menyimpan; pilih kategori bila perlu.
+Pilih Baca ulang atau kirim foto lanjutan dengan caption “bagian bawah struk”
+kalau total masih kurang jelas. Koreksi dengan “totalnya Rp90.544” bila kamu tahu nominalnya.
 Foto satu struk rupiah per pesan; PDF/dokumen dan chat grup belum didukung."""

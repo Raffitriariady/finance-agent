@@ -16,6 +16,8 @@ from ..agent.prompts import RECEIPT_PROMPT, LABEL_PROMPT, TEXT_PROMPT
 from .validation import build_receipt_expense, build_text_expenses, CATEGORIES, money_minor
 
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 1024}
+USER_MONEY = r"(?:rp\.?\s*|idr\s*)?\d{1,18}(?:[.,]\d{1,18}){0,6}(?:\s*(?:ribu|rb|k|juta|jt|rupiah))?"
+_MONEY_MULTIPLIERS = {"rb": 1000, "ribu": 1000, "k": 1000, "jt": 1000000, "juta": 1000000}
 MEAL_LIST = re.compile(
     r"(?:(hari ini|tadi|kemarin lusa|kemarin)\s+)?(?:aku\s+)?(?:habis\s+)?"
     r"(makan (?:siang|malam|pagi)|sarapan)\s*:?\s+(.+)", re.I
@@ -67,7 +69,7 @@ def parse_object(text):
         raise ValueError("Keluaran model tidak valid. Coba kirim foto lebih jelas atau tulis pengeluarannya.") from None
 
 
-def image_bytes(source):
+def image_bytes(source, *, footer=False):
     from PIL import Image, ImageOps
     data = source if isinstance(source, bytes) else Path(source).read_bytes()
     if len(data) > 20 * 1024 * 1024:
@@ -76,6 +78,8 @@ def image_bytes(source):
         if image.width * image.height > 25_000_000:
             raise ValueError("Perkecil foto sampai di bawah 25 megapiksel.")
         image = ImageOps.exif_transpose(image).convert("RGB")
+        if footer:
+            image = image.crop((0, image.height * 45 // 100, image.width, image.height))
         image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
         output = io.BytesIO()
         image.save(output, "JPEG", quality=85)
@@ -133,6 +137,23 @@ def optional_amount(value, label, warnings, *, signed=False):
         return None
 
 
+def user_amount(text):
+    """Parse a single, explicitly supplied rupiah amount without a model."""
+    if not re.fullmatch(USER_MONEY, text, re.I):
+        raise ValueError("Ketik satu nominal rupiah, misalnya Rp90.544 atau 500 ribu.")
+    number = re.sub(r"^(?:rp\.?|idr)\s*", "", text.casefold())
+    match = re.fullmatch(r"([\d.,]+)\s*(ribu|rb|k|juta|jt|rupiah)?", number)
+    digits, suffix = match.groups()
+    if suffix in _MONEY_MULTIPLIERS:
+        if not re.fullmatch(r"\d+(?:[.,]\d{1,2})?", digits):
+            raise ValueError("Gunakan satu format nominal, misalnya 1,5 juta atau Rp1.500.000.")
+        digits = str(Decimal(digits.replace(",", ".")) * _MONEY_MULTIPLIERS[suffix])
+    value = money_minor(amount(digits))
+    if not value:
+        raise ValueError("Nominal harus lebih besar dari nol.")
+    return value
+
+
 def _first(obj, keys):
     for key in keys:
         if key in obj and obj[key] not in (None, ""):
@@ -186,13 +207,21 @@ def _printed_total(node):
     return (readable[0][1], readable[0][2]) if readable else (None, None)
 
 
-def map_receipt(raw):
+def map_receipt(raw, *, allow_partial=False):
     """Explicit CORD/canonical mappings, no regex stripping arbitrary amounts."""
     if not isinstance(raw, dict) or raw.get("error") or _currency_conflict(raw):
         raise ValueError("Struk tidak valid atau mata uangnya bukan rupiah.")
     node = _node(raw)
     warnings = []
-    total, grand = _printed_total(node)
+    blocked_estimate = False
+    try:
+        total, grand = _printed_total(node)
+    except ValueError as exc:
+        if not allow_partial:
+            raise
+        total = grand = None
+        blocked_estimate = True
+        warnings.append(str(exc))
     sub = node.get("sub_total", {})
     sub = sub if isinstance(sub, dict) else {}
     subtotal_value = _first(node, ("subtotal", "subtotal_price"))
@@ -249,6 +278,7 @@ def map_receipt(raw):
         "discount_price": ("diskon", "Diskon", "kurang"),
         "othersvc_price": ("lainnya", "Biaya lain", "tidak_diketahui"),
     }
+    separate_cord_costs = cord and any(sub.get(key) not in (None, "") for key in cord_fees)
     components = []
     native_components = node.get("komponen", [])
     if not isinstance(native_components, list) or len(native_components) > 50:
@@ -257,15 +287,26 @@ def map_receipt(raw):
         extra_fields = set(sub) - {"subtotal_price", *cord_fees}
         if (any(sub[key] not in (None, "") for key in extra_fields)
                 or (native_components and any(key in sub for key in cord_fees))):
-            raise ValueError("Ada rincian tambahan yang belum jelas. Bisa foto ulang bagian subtotal sampai total?")
+            if not allow_partial:
+                raise ValueError("Ada rincian tambahan yang belum jelas. Bisa foto ulang bagian subtotal sampai total?")
+            warnings.append("Ada biaya atau potongan yang belum jelas.")
+            blocked_estimate = True
     if total is None:
         subtotal_fields = (node.get("subtotal"), node.get("subtotal_price"), sub.get("subtotal_price"))
         try:
             subtotals = {money_minor(amount(value)) for value in subtotal_fields if value not in (None, "")}
         except ValueError:
-            raise ValueError("Subtotal belum bisa dibaca dengan pasti. Bisa foto ulang bagian bawah struk?") from None
+            if not allow_partial:
+                raise ValueError("Subtotal belum bisa dibaca dengan pasti. Bisa foto ulang bagian bawah struk?") from None
+            warnings.append("Subtotal belum bisa dibaca dengan pasti.")
+            blocked_estimate = True
+            subtotal, subtotals = None, set()
         if len(subtotals) > 1:
-            raise ValueError("Ada dua angka subtotal yang berbeda. Bisa foto ulang bagian bawah struk?")
+            if not allow_partial:
+                raise ValueError("Ada dua angka subtotal yang berbeda. Bisa foto ulang bagian bawah struk?")
+            warnings.append("Ada angka subtotal yang berbeda; tidak ada yang dipilih.")
+            blocked_estimate = True
+            subtotal = None
     for comp in native_components:
         if not isinstance(comp, dict):
             raise ValueError("Komponen biaya struk tidak valid.")
@@ -280,7 +321,7 @@ def map_receipt(raw):
     if not native_components:
         # In CORD, amounts listed next to the printed subtotal can be used as
         # separate adjustments for an estimate, never as proof of the final total.
-        use_cord_adjustments = total is None and sub.get("subtotal_price") not in (None, "") and subtotal is not None
+        use_cord_adjustments = total is None and (subtotal is not None or separate_cord_costs)
         for key, (kind, label, treatment) in cord_fees.items():
             if key in sub:
                 components.append({"label_asli": label, "jenis": kind,
@@ -290,6 +331,7 @@ def map_receipt(raw):
     merchant = merchant if isinstance(merchant, str) else None
     receipt_date = scalar(_first(node, ("tanggal", "date", "receipt_date")))
     count = scalar(node.get("menu_items_count"))
+    explicit_count = count is not None and re.fullmatch(r"\d+(?:\.0+)?", str(count)) is not None
     if count is None:
         count = len(rows)
     if isinstance(count, bool) or not re.fullmatch(r"\d+(?:\.0+)?", str(count)):
@@ -304,8 +346,11 @@ def map_receipt(raw):
         warnings.append("Nama item belum terbaca; periksa sebelum menyimpan total saja.")
     mapped = {"mata_uang": "IDR", "merchant": merchant, "tanggal": receipt_date,
               "items": items, "subtotal": subtotal, "komponen": components, "total": total,
-              "rincian_lengkap": (node.get("rincian_lengkap") is True and not cord and "komponen" in node
-                                  and (total is not None or count == len(items)))}
+              "rincian_lengkap": (node.get("rincian_lengkap") is True and ("komponen" in node or bool(sub))
+                                  and count == len(items)),
+              "ringkasan_biaya_terpisah": (separate_cord_costs and count == len(items)
+                                          and (explicit_count or node.get("menu_items_count") in (None, ""))),
+              "jumlah_baris_cocok": explicit_count and count == len(items), "blokir_estimasi": blocked_estimate}
     return mapped, {"menu_items_count": count, "currency_source": currency_source, "warnings": warnings}
 
 
@@ -349,14 +394,14 @@ def _check_labels(obj, names):
     return obj
 
 
-def process_receipt(source, *, mode="single", chat=None):
+def process_receipt(source, *, mode="single", chat=None, allow_partial=False):
     if mode not in ("single", "two_stage"):
         raise ValueError("Mode foto tidak valid.")
     image = image_bytes(source)
     raw, stage1 = _request("vision", RECEIPT_PROMPT, "", image=image, chat=chat, json_format=False)
-    mapped, details = map_receipt(raw)
+    mapped, details = map_receipt(raw, allow_partial=allow_partial)
     # Fail before requesting enrichment if the evidence cannot form a receipt.
-    build_receipt_expense(mapped)
+    expense = build_receipt_expense(mapped, allow_partial=allow_partial)
     labels = None
     stage2 = None
     if mode == "two_stage":
@@ -366,7 +411,8 @@ def process_receipt(source, *, mode="single", chat=None):
             labels = _check_labels(labels, names)
         except (ValueError, OSError):
             raise ValueError("Tahap saran Qwen gagal. Belum ada draf baru. Coba lagi atau pilih satu tahap di /pengaturan.") from None
-    expense = build_receipt_expense(mapped, labels)
+    if labels is not None:
+        expense = build_receipt_expense(mapped, labels, allow_partial=allow_partial)
     expense["asli"] = copy.deepcopy(raw)
     expense["pemetaan"] = copy.deepcopy(mapped)
     expense["mata_uang_sumber"] = details["currency_source"]
@@ -377,6 +423,20 @@ def process_receipt(source, *, mode="single", chat=None):
     stage1["image_sha256"] = hashlib.sha256(image).hexdigest()
     expense["pipeline"] = {"version": VERSION, "mode": mode, "stage1": stage1, "stage2": stage2}
     return expense
+
+
+def read_receipt_total(source, *, crop=False, chat=None):
+    """Read a clearer footer on demand, using the same vision model and prompt."""
+    image = image_bytes(source, footer=crop)
+    raw, metadata = _request("vision", RECEIPT_PROMPT, "", image=image, chat=chat, json_format=False)
+    if _currency_conflict(raw):
+        raise ValueError("Bagian bawah struk perlu menunjukkan pembayaran dalam rupiah.")
+    node = _node(raw)
+    total, _ = _printed_total(node)
+    if total is None:
+        raise ValueError("Total masih belum terbaca. Coba foto lebih dekat bagian subtotal sampai total.")
+    metadata["image_sha256"] = hashlib.sha256(image).hexdigest()
+    return money_minor(total), raw, metadata
 
 
 def parse_expense_text(text, *, chat=None):

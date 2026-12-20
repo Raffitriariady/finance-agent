@@ -74,7 +74,7 @@ def _optional_money(value, label, warnings, *, signed=False):
         return None
 
 
-def build_receipt_expense(original, interpreted=None, *, today=None):
+def build_receipt_expense(original, interpreted=None, *, today=None, allow_partial=False):
     """Build one expense. Stage 2 may label/normalize but cannot rewrite evidence.
 
     Interpretation references original line/component indexes. A missing final
@@ -125,22 +125,27 @@ def build_receipt_expense(original, interpreted=None, *, today=None):
                 warnings.append(f"Jumlah item {index + 1} tidak valid.")
         price = _optional_money(raw.get("harga_satuan"), "Harga satuan", warnings)
         subtotal = _optional_money(raw.get("subtotal"), "Subtotal item", warnings)
-        if qty is not None and price is not None and subtotal is not None:
-            calculated = int((Decimal(price) * Decimal(qty)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-            if calculated != subtotal:
+        line_calculated = None
+        if qty is not None and price is not None:
+            line_calculated = int((Decimal(price) * Decimal(qty)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            if subtotal is not None and line_calculated != subtotal:
                 inconsistent_items = True
                 warnings.append(f"Harga × jumlah item {index + 1} berbeda dari subtotal tercetak.")
         category = enriched.get("kategori")
         items.append({
             "nama_asli": source_name, "nama": name.strip()[:500], "qty": qty,
             "harga_minor": price, "subtotal_minor": subtotal,
+            "subtotal_dihitung_minor": line_calculated if subtotal is None else None,
             "kategori": category if category in CATEGORIES else "Lain-lain",
         })
 
     # Missing detail and unknown fee semantics are never silently assumed zero.
     incomplete = not items or any(item["subtotal_minor"] is None for item in items)
-    known_sum = sum(item["subtotal_minor"] for item in items if item["subtotal_minor"] is not None)
+    subtotals = [item["subtotal_minor"] if item["subtotal_minor"] is not None
+                 else item["subtotal_dihitung_minor"] for item in items]
+    known_sum = sum(value for value in subtotals if value is not None)
     item_sum = None if incomplete else known_sum
+    priced_sum = known_sum if subtotals and None not in subtotals else None
     printed_subtotal = _optional_money(original.get("subtotal"), "Subtotal struk", warnings)
     subtotal_mismatch = printed_subtotal is not None and item_sum is not None and printed_subtotal != item_sum
     if subtotal_mismatch:
@@ -216,16 +221,26 @@ def build_receipt_expense(original, interpreted=None, *, today=None):
     if printed_total is None:
         # Without a final total, require a visible subtotal and identified costs,
         # or a complete breakdown. Do not substitute cash tendered or change.
-        usable_basis = (printed_subtotal is not None and bool(components)) or (complete and item_sum is not None)
+        complete_rows = (complete or original.get("ringkasan_biaya_terpisah") is True
+                         or (original.get("jumlah_baris_cocok") is True and bool(components)))
+        usable_basis = (printed_subtotal is not None and bool(components)) or (complete_rows and priced_sum is not None)
+        base = printed_subtotal if printed_subtotal is not None else priced_sum
         if (not usable_basis or base is None or unresolved_fees or derived_fee or inconsistent_items
-                or subtotal_mismatch or known_sum > base or not 0 < base + adjustments <= MAX_AMOUNT * 100):
-            raise ValueError(
+                or original.get("blokir_estimasi") or (priced_sum is not None and priced_sum != base)
+                or known_sum > base or not 0 < base + adjustments <= MAX_AMOUNT * 100):
+            reason = (
                 "Total akhir belum terbaca dan rinciannya belum cukup untuk dihitung. "
                 "Bisa foto ulang bagian bawah struk atau ketik nominal yang kamu bayar?"
             )
-        total = calculated = base + adjustments
-        status = "estimasi"
-        warnings.append("Total akhir belum terbaca; nominal ini dihitung dari subtotal dan biaya yang terbaca.")
+            if not allow_partial or not (items or printed_subtotal is not None or components):
+                raise ValueError(reason)
+            calculated = None
+            status = "perlu_total"
+            warnings.append(reason)
+        else:
+            total = calculated = base + adjustments
+            status = "estimasi"
+            warnings.append("Total akhir belum terbaca; nominal dihitung dari rincian yang terbaca.")
     elif inconsistent_items or subtotal_mismatch or (calculated is not None and calculated != printed_total):
         status = "tidak_konsisten"
     elif incomplete or base is None:
@@ -246,9 +261,29 @@ def build_receipt_expense(original, interpreted=None, *, today=None):
         "merchant": merchant, "tanggal": txn_date, "tanggal_pengganti": fallback,
         "kategori": category, "total_minor": total, "items": items, "komponen": components,
         "validasi": {"status": status, "total_tercetak_minor": printed_total,
-                     "subtotal_dasar_minor": base, "total_kalkulasi_minor": calculated, "peringatan": warnings},
+                     "subtotal_dasar_minor": base, "jumlah_item_terbaca_minor": known_sum if subtotals else None,
+                     "dasar_estimasi": "subtotal_struk" if printed_subtotal is not None else "jumlah_item",
+                     "total_kalkulasi_minor": calculated, "peringatan": warnings},
         "asli": copy.deepcopy(original), "interpretasi": copy.deepcopy(interpreted),
     }
+
+
+def revise_receipt_total(expense, amount, *, source):
+    """Keep the original receipt and arithmetic separate from the chosen total."""
+    if source not in ("pengguna", "baca_ulang") or expense.get("sumber") != "struk":
+        raise ValueError("Sumber total struk tidak valid.")
+    if isinstance(amount, bool) or not isinstance(amount, int) or not 0 < amount <= MAX_AMOUNT * 100:
+        raise ValueError("Nominal pembayaran harus lebih besar dari nol.")
+    result = copy.deepcopy(expense)
+    validation = result["validasi"]
+    result["total_minor"] = amount
+    if source == "pengguna":
+        validation.update(status="nominal_pengguna", total_input_minor=amount)
+    elif validation["total_tercetak_minor"] is None:
+        validation.update(status="belum_terverifikasi", total_tercetak_minor=amount, total_dari_baca_ulang=True)
+    else:
+        raise ValueError("Total tercetak yang sudah ada tidak dapat diganti oleh pembacaan ulang.")
+    return result
 
 
 def _indexed(entries, length):

@@ -1,8 +1,8 @@
-# Verifikasi pengembangan — 19 Desember 2026
+# Verifikasi pengembangan — 20 Desember 2026
 
-Versi: **3.1.0-demo**. Ini catatan pengujian offline, bukan hasil demo GPU/Telegram.
+Versi: **3.2.0-demo**. Ini catatan pengujian offline, bukan hasil demo GPU/Telegram.
 
-- Suite **165 tes: semuanya lulus**, exit code 0, dengan
+- Suite **174 tes: semuanya lulus**, exit code 0, dengan
   database/workbook sementara serta model dan Telegram tiruan.
 - Lingkungan verifikasi: Windows, Python 3.13.15, venv baru di direktori sementara;
   dependensi sesuai `requirements.txt`. Lingkungan virtual lama tidak diasumsikan
@@ -12,6 +12,11 @@ Versi: **3.1.0-demo**. Ini catatan pengujian offline, bukan hasil demo GPU/Teleg
 - Uji regresi mencakup riwayat minggu ini → minggu kemarin, pencarian nama item
   berdasarkan akun, dan penghapusan terbaru/periode/seluruh riwayat. Tes Telegram
   memeriksa bahwa “ya” saja tidak menghapus, serta konfirmasi ulang tetap aman.
+- Jalur langsung dicek dengan antrean model penuh. Konteks pilihan hasil cari,
+  ubah kategori dengan konfirmasi, dan budget berdasarkan transaksi akun sendiri diuji.
+- Estimasi dari banyak baris, kuantitas × harga, koreksi angka tercetak, baca
+  ulang, dan kelanjutan foto setelah restart diuji dengan keluaran model tiruan.
+  Tombol lama tidak bisa mengonfirmasi total yang telah direvisi.
 - Regresi percakapan mencakup “siapa kamu” dan “tes siapa kamu”, menu `/help`,
   kemampuan bot, sapaan, ucapan terima kasih, rincian yang mengikuti filter,
   dan pertanyaan lanjutan ketika planner salah memilih bantuan. Perkenalan

@@ -113,7 +113,7 @@ class ConversationTests(unittest.TestCase):
             result = respond("berapa pengeluaran bulan ini")
         self.assertIn("Rp 34.000", result.text)
         with tool_context(self.service, 11, "offline-write"), patch("finbot.agent.conversation.plan_message", side_effect=ValueError("down")):
-            result = respond("beli roti 5000")
+            result = respond("aku beli roti atau kue, mungkin 5000", parser=Mock(side_effect=AssertionError("must not record")))
         self.assertEqual(result.kind, "text")
         self.assertIsNone(self.store.pending(11))
 

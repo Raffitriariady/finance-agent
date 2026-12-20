@@ -5,7 +5,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 from .store import require_user
-from .validation import build_text_expenses
+from .validation import CATEGORIES, build_text_expenses, revise_receipt_total
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,31 @@ class ExpenseService:
             from .receipts import parse_expense_text
             parser = parse_expense_text
         return self.stage(user_id, parser(text), request_key)
+
+    def stage_receipt(self, user_id, expense, request_key, *, photo_file_id=None):
+        self.store._check_expense(expense, allow_partial=True)
+        return self.store.create_draft(user_id, request_key, {"expenses": [expense], "photo_file_id": photo_file_id})
+
+    def complete_receipt_total(self, user_id, draft, request_key, amount, *, footer=None):
+        payload = dict(draft["payload"])
+        expense, = payload["expenses"]
+        revised = revise_receipt_total(expense, amount, source="baca_ulang" if footer else "pengguna")
+        if footer:
+            revised["baca_ulang_total"] = footer
+        payload["expenses"] = [revised]
+        return self.store.replace_receipt_draft(user_id, draft["id"], request_key, payload)
+
+    def stage_category_change(self, user_id, request_key, expense_id, category):
+        existing = self.store.by_request(user_id, request_key)
+        if existing:
+            return existing
+        row = self.store.get_expense(user_id, expense_id)
+        if not row or category not in CATEGORIES:
+            raise ValueError("Transaksi atau kategori tidak ditemukan.")
+        if row["kategori"] == category:
+            raise ValueError(f"Transaksi #{expense_id} sudah tercatat di kategori {category}.")
+        return self.store.create_draft(user_id, request_key, {"category_change": {
+            "expense_id": expense_id, "nama": row["nama"], "from": row["kategori"], "to": category}})
 
     def stage_structured_text(self, user_id, items, request_key, *, tanggal=None, kategori="Lain-lain"):
         if isinstance(items, dict):

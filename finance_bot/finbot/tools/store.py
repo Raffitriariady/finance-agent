@@ -199,6 +199,32 @@ class ExpenseStore:
             return conn.execute("UPDATE expense_drafts SET status='cancelled',payload_json='{}' WHERE user_id=? AND id=? AND status='pending'",
                                 (user_id, draft_id)).rowcount > 0
 
+    def replace_receipt_draft(self, user_id, draft_id, request_key, payload):
+        """Rotate the confirmation ID whenever the amount shown to the user changes."""
+        require_user(user_id)
+        expense, = payload["expenses"]
+        if expense.get("sumber") != "struk":
+            raise ValueError("Hanya total foto struk yang bisa dilengkapi.")
+        self._check_expense(expense)
+        with self.connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute("SELECT * FROM expense_drafts WHERE user_id=? AND request_key=?",
+                                    (user_id, request_key)).fetchone()
+            if existing:
+                return self._draft(existing)
+            active = self._draft(conn.execute(
+                "SELECT * FROM expense_drafts WHERE user_id=? AND id=? AND status='pending' AND kind='expense'",
+                (user_id, draft_id)).fetchone())
+            if not active or not any(entry.get("sumber") == "struk" for entry in active["payload"].get("expenses", [])):
+                raise ValueError("Struk ini sudah selesai atau drafnya berubah. Buka /draf untuk memeriksa.")
+            conn.execute("UPDATE expense_drafts SET status='cancelled',payload_json='{}' WHERE user_id=? AND id=?",
+                         (user_id, draft_id))
+            new_id = uuid.uuid4().hex
+            conn.execute(
+                "INSERT INTO expense_drafts(id,user_id,request_key,kind,payload_json) VALUES (?,?,?,'expense',?)",
+                (new_id, user_id, request_key, json.dumps(payload, ensure_ascii=False, allow_nan=False)))
+        return self.get_draft(user_id, new_id)
+
     def confirm(self, user_id, draft_id):
         """Atomically persist all lines once. A stale button cannot approve a new draft."""
         require_user(user_id)
@@ -217,6 +243,15 @@ class ExpenseStore:
                 for expense_id in draft["payload"]["expense_ids"]:
                     count += conn.execute("DELETE FROM expenses WHERE user_id=? AND id=?", (user_id, expense_id)).rowcount
                 result = {"kind": "delete", "deleted_count": count}
+            elif change := draft["payload"].get("category_change"):
+                row = self._expense(conn.execute("SELECT * FROM expenses WHERE user_id=? AND id=?",
+                                                (user_id, change["expense_id"])).fetchone())
+                if not row or row["kategori"] != change["from"] or change["to"] not in CATEGORIES:
+                    raise ValueError("Transaksi sudah berubah atau tidak ditemukan. Buka riwayat untuk memeriksa.")
+                row["data"].update(kategori=change["to"], kategori_sumber="pilihan_pengguna")
+                conn.execute("UPDATE expenses SET kategori=?, payload_json=? WHERE user_id=? AND id=?",
+                             (change["to"], json.dumps(row["data"], ensure_ascii=False), user_id, row["id"]))
+                result = {"kind": "category_change", "expense_id": row["id"], "kategori": change["to"]}
             else:
                 entries = draft["payload"].get("expenses")
                 if not isinstance(entries, list) or not entries or len(entries) > 50:
@@ -247,21 +282,28 @@ class ExpenseStore:
             return result
 
     @staticmethod
-    def _check_expense(expense):
+    def _check_expense(expense, *, allow_partial=False):
         amount = expense.get("total_minor")
-        if isinstance(amount, bool) or not isinstance(amount, int) or not 0 < amount <= 10**14:
-            raise ValueError("Nominal transaksi tidak valid.")
         if not isinstance(expense.get("nama"), str) or not expense["nama"].strip():
             raise ValueError("Deskripsi transaksi wajib diisi.")
         date.fromisoformat(expense["tanggal"])
         if expense.get("sumber") == "struk":
             validation = expense["validasi"]
             printed_total = validation["total_tercetak_minor"]
-            if validation["status"] == "estimasi":
+            if validation["status"] == "perlu_total":
+                if allow_partial and amount is None and printed_total is None:
+                    return
+                raise ValueError("Total struk belum siap disimpan. Pilih Baca ulang atau ketik total pembayarannya.")
+            if validation["status"] == "nominal_pengguna":
+                if validation.get("total_input_minor") != amount:
+                    raise ValueError("Nominal transaksi harus sama dengan nominal yang kamu masukkan.")
+            elif validation["status"] == "estimasi":
                 if printed_total is not None or validation.get("total_kalkulasi_minor") != amount:
                     raise ValueError("Nominal perkiraan harus sama dengan hasil hitung yang ditampilkan.")
             elif printed_total != amount:
                 raise ValueError("Nominal transaksi harus sama dengan total tercetak yang dikonfirmasi.")
+        if isinstance(amount, bool) or not isinstance(amount, int) or not 0 < amount <= 10**14:
+            raise ValueError("Nominal transaksi tidak valid.")
 
     def list_expenses(self, user_id, period="bulan_ini", *, category=None, limit=50, term=None):
         require_user(user_id)
@@ -353,9 +395,15 @@ class ExpenseStore:
 
     def set_context(self, user_id, state, *, now=None):
         require_user(user_id)
-        # Store intent/filter only, never raw conversation or cached financial totals.
-        if set(state) - {"period", "category", "action"}:
+        # Only filters and references to previously shown records, never financial values.
+        if set(state) - {"period", "category", "action", "transaction_ids", "selected_id"}:
             raise ValueError("Konteks percakapan tidak valid.")
+        ids = state.get("transaction_ids", [])
+        selected = state.get("selected_id")
+        if (not isinstance(ids, list) or len(ids) > 10
+                or any(type(value) is not int or not 0 < value <= 2**63 - 1 for value in ids + (
+                    [selected] if selected is not None else []))):
+            raise ValueError("Rujukan transaksi tidak valid.")
         period_dates(state.get("period", "bulan_ini"))
         if state.get("category") is not None and state["category"] not in CATEGORIES:
             raise ValueError("Kategori konteks tidak valid.")
@@ -380,6 +428,8 @@ class ExpenseStore:
             if not draft or draft["status"] != "pending" or draft["kind"] != "expense":
                 raise ValueError("Draf tidak ditemukan atau sudah selesai.")
             payload = copy.deepcopy(draft["payload"])
+            if "expenses" not in payload:
+                raise ValueError("Pilihan ini hanya tersedia pada draf pencatatan.")
             for expense in payload["expenses"]:
                 expense["kategori"] = category
                 expense["kategori_sumber"] = "pilihan_pengguna"
